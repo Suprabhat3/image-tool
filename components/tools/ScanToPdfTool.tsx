@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -30,7 +31,10 @@ export default function ScanToPdfTool() {
   const [isStartingCamera, setIsStartingCamera] = useState(false);
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
   const [pageSize, setPageSize] = useState<PDFOptions["pageSize"]>("a4");
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const captureCounter = useRef(0);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -102,7 +106,7 @@ export default function ScanToPdfTool() {
       setFacingMode(facing);
       setCameraOpen(true);
     } catch {
-      alert("Camera access denied or unavailable. You can upload images instead.");
+      toast("Camera access denied or unavailable. You can upload images instead.");
     } finally {
       setIsStartingCamera(false);
     }
@@ -126,7 +130,8 @@ export default function ScanToPdfTool() {
 
     canvas.toBlob(async (blob) => {
       if (!blob) return;
-      const file = new File([blob], `scan_${captures.length + 1}.jpg`, {
+      captureCounter.current += 1;
+      const file = new File([blob], `scan_${captureCounter.current}.jpg`, {
         type: "image/jpeg",
       });
       const prepared = await prepareImagesForPDF([file]);
@@ -137,8 +142,29 @@ export default function ScanToPdfTool() {
   const handleFileUpload = async (files: FileList | null) => {
     if (!files?.length) return;
     const imageFiles = Array.from(files).filter((f) => f.type.startsWith("image/"));
-    const prepared = await prepareImagesForPDF(imageFiles);
-    setCaptures((prev) => [...prev, ...prepared]);
+    if (!imageFiles.length) return;
+    setImportProgress({ done: 0, total: imageFiles.length });
+    try {
+      // Import one at a time so we can report progress on large batches
+      for (let i = 0; i < imageFiles.length; i++) {
+        const prepared = await prepareImagesForPDF([imageFiles[i]]);
+        setCaptures((prev) => [...prev, ...prepared]);
+        setImportProgress({ done: i + 1, total: imageFiles.length });
+      }
+    } catch {
+      toast("Could not read one of the selected images.");
+    } finally {
+      setImportProgress(null);
+    }
+  };
+
+  const movePage = (from: number, to: number) => {
+    setCaptures((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(from, 1);
+      copy.splice(to, 0, moved);
+      return copy;
+    });
   };
 
   const removeCapture = (index: number) => {
@@ -156,7 +182,7 @@ export default function ScanToPdfTool() {
       });
       downloadPDF(pdf, "scan.pdf");
     } catch {
-      alert("Failed to create PDF.");
+      toast("Failed to create PDF.");
     } finally {
       setIsProcessing(false);
     }
@@ -295,25 +321,56 @@ export default function ScanToPdfTool() {
                 Capture or upload images to build your PDF
               </p>
             ) : (
-              <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto mb-4 flex-1">
-                {captures.map((c, i) => (
-                  <li key={i} className="relative aspect-[3/4] rounded-lg overflow-hidden border bg-white">
-                    {c.dataUrl && (
-                      <img src={c.dataUrl} alt={`Page ${i + 1}`} className="w-full h-full object-cover" />
-                    )}
-                    <span className="absolute bottom-1 left-1 text-[10px] font-bold bg-black/50 text-white px-1.5 py-0.5 rounded">
-                      {i + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeCapture(i)}
-                      className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-md hover:bg-red-600"
+              <>
+                <p className="text-xs text-secondary-foreground mb-2">Drag pages to reorder them.</p>
+                <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto mb-4 flex-1">
+                  {captures.map((c, i) => (
+                    <li
+                      key={i}
+                      draggable
+                      onDragStart={() => setDraggedIndex(i)}
+                      onDragEnd={() => setDraggedIndex(null)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (draggedIndex !== null && draggedIndex !== i) {
+                          movePage(draggedIndex, i);
+                          setDraggedIndex(i);
+                        }
+                      }}
+                      className={`relative aspect-[3/4] rounded-lg overflow-hidden border bg-white cursor-grab active:cursor-grabbing ${draggedIndex === i ? "opacity-50 ring-2 ring-primary" : ""}`}
                     >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                      {c.dataUrl && (
+                        <img src={c.dataUrl} alt={`Page ${i + 1}`} className="w-full h-full object-cover pointer-events-none" />
+                      )}
+                      <span className="absolute bottom-1 left-1 text-[10px] font-bold bg-black/50 text-white px-1.5 py-0.5 rounded">
+                        {i + 1}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeCapture(i)}
+                        aria-label={`Remove page ${i + 1}`}
+                        className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-md hover:bg-red-600"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {importProgress && (
+              <div className="mb-3 space-y-1">
+                <p className="text-xs font-semibold text-secondary-foreground">
+                  Importing {importProgress.done} of {importProgress.total}...
+                </p>
+                <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-primary rounded-full transition-all duration-300"
+                    style={{ width: `${(importProgress.done / importProgress.total) * 100}%` }}
+                  />
+                </div>
+              </div>
             )}
 
             <select

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import Toaster from "@/components/Toaster";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,8 +16,7 @@ const geistMono = Geist_Mono({
 const rawSiteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
   process.env.NEXT_PUBLIC_APP_URL ||
-  "https://image-tool-lac.vercel.app/" ||
-  "http://localhost:3000";
+  "https://image-tools.suprabhat.site";
 
 const siteUrl = rawSiteUrl.startsWith("http")
   ? rawSiteUrl
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://your-imagetool-domain.com",
+    url: siteUrl,
     title: "ImageTool | On-Device Image Processing",
     description:
       "Crop, resize, and radically compress images directly in your browser with absolute privacy.",
@@ -96,6 +96,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         {children}
+        <Toaster />
       </body>
     </html>
   );

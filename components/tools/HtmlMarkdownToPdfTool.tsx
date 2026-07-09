@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useState } from "react";
 import { Download, RefreshCcw, Code, FileCode } from "lucide-react";
 import { convertHtmlStringToPdf, convertMarkdownToPdf } from "@/utils/officeToPdf";
@@ -36,7 +37,7 @@ export default function HtmlMarkdownToPdfTool({ mode }: Props) {
           : await convertMarkdownToPdf(content, options, "document.pdf");
       setResult(out);
     } catch {
-      alert("Conversion failed.");
+      toast("Conversion failed.");
     } finally {
       setIsProcessing(false);
     }

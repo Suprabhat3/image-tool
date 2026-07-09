@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useRef, useState } from "react";
 import { UploadCloud, Download, RefreshCcw, Presentation, Sheet } from "lucide-react";
 import { convertExcelToPdf, convertPptxToPdf, isExcelFile, isPptxFile } from "@/utils/officeToPdf";
@@ -19,6 +20,7 @@ export default function OfficeToPdfTool({ type }: Props) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [result, setResult] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const isPptx = type === "pptx";
   const accept = isPptx
@@ -28,8 +30,8 @@ export default function OfficeToPdfTool({ type }: Props) {
   const label = isPptx ? "PowerPoint (.pptx)" : "Excel (.xlsx, .xls)";
 
   const handleSelect = (f: File) => {
-    if (isPptx && !isPptxFile(f)) return alert("Please upload a .pptx file.");
-    if (!isPptx && !isExcelFile(f)) return alert("Please upload an Excel file.");
+    if (isPptx && !isPptxFile(f)) return toast("Please upload a .pptx file.");
+    if (!isPptx && !isExcelFile(f)) return toast("Please upload an Excel file.");
     setFile(f);
     setResult(null);
   };
@@ -44,7 +46,7 @@ export default function OfficeToPdfTool({ type }: Props) {
         : await convertExcelToPdf(file, options);
       setResult(out);
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Conversion failed.");
+      toast(error instanceof Error ? error.message : "Conversion failed.");
     } finally {
       setIsProcessing(false);
     }
@@ -65,9 +67,20 @@ export default function OfficeToPdfTool({ type }: Props) {
   return (
     <div className="w-full max-w-2xl mx-auto space-y-6">
       {!file ? (
-        <div onClick={() => fileInputRef.current?.click()} className="w-full p-10 border-3 border-dashed border-primary/30 rounded-3xl bg-white/30 cursor-pointer flex flex-col items-center gap-4">
+        <div
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            const dropped = e.dataTransfer.files?.[0];
+            if (dropped) handleSelect(dropped);
+          }}
+          className={`w-full p-10 border-3 border-dashed rounded-3xl cursor-pointer flex flex-col items-center gap-4 transition-colors ${isDragging ? "border-primary bg-primary/10" : "border-primary/30 bg-white/30"}`}
+        >
           <Icon className="w-10 h-10 text-primary" />
-          <p className="font-bold">Upload {label}</p>
+          <p className="font-bold">Upload or drop {label}</p>
           <input ref={fileInputRef} type="file" accept={accept} className="hidden" onChange={(e) => e.target.files?.[0] && handleSelect(e.target.files[0])} />
         </div>
       ) : (

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://your-imagetool-domain.com"; // Replace with your actual domain when deploying
+  const baseUrl = "https://image-tools.suprabhat.site";
 
   return [
     {

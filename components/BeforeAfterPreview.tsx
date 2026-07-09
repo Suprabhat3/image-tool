@@ -57,12 +57,27 @@ export default function BeforeAfterPreview({
           <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-primary to-emerald-400 bg-clip-text text-transparent">
             Processing Complete! 🎉
           </h2>
-          <p className="text-base sm:text-lg text-secondary-foreground mt-2 font-medium">
-            Image size drastically reduced by{" "}
-            <strong className="text-primary text-xl font-bold bg-white px-2 py-0.5 rounded-lg shadow-sm border border-primary/20 animate-pulse">
-              {sizeReduction.toFixed(1)}%
-            </strong>
-          </p>
+          {sizeReduction > 0.5 ? (
+            <p className="text-base sm:text-lg text-secondary-foreground mt-2 font-medium">
+              Image size reduced by{" "}
+              <strong className="text-primary text-xl font-bold bg-white px-2 py-0.5 rounded-lg shadow-sm border border-primary/20 animate-pulse">
+                {sizeReduction.toFixed(1)}%
+              </strong>
+            </p>
+          ) : (
+            <p className="text-base sm:text-lg text-secondary-foreground mt-2 font-medium">
+              This image was already well optimized — the new file is about the
+              same size.
+              {processed.type === "image/png" && (
+                <>
+                  {" "}
+                  PNG compression is lossless; for much smaller files, try
+                  converting to <strong>WebP</strong> or <strong>JPEG</strong>{" "}
+                  in the editor&apos;s format options.
+                </>
+              )}
+            </p>
+          )}
         </div>
         <div className="flex w-full md:w-auto mt-2 md:mt-0 gap-3">
           <button

@@ -52,12 +52,14 @@ export default function CompareSlider({
       onPointerLeave={handlePointerUp}
     >
       <img src={afterUrl} alt={afterLabel} className="absolute inset-0 w-full h-full object-contain bg-white" />
-      <div className="absolute inset-0 overflow-hidden" style={{ width: `${position}%` }}>
+      <div
+        className="absolute inset-0"
+        style={{ clipPath: `inset(0 ${100 - position}% 0 0)` }}
+      >
         <img
           src={beforeUrl}
           alt={beforeLabel}
           className="absolute inset-0 w-full h-full object-contain bg-gray-50"
-          style={{ width: containerRef.current?.offsetWidth || "100%" }}
         />
       </div>
 
@@ -65,7 +67,19 @@ export default function CompareSlider({
         className="absolute top-0 bottom-0 w-0.5 bg-primary shadow-lg z-10"
         style={{ left: `${position}%`, transform: "translateX(-50%)" }}
       >
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center shadow-lg border-2 border-white cursor-ew-resize">
+        <div
+          role="slider"
+          aria-label="Comparison position"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(position)}
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") setPosition((p) => Math.max(0, p - 5));
+            if (e.key === "ArrowRight") setPosition((p) => Math.min(100, p + 5));
+          }}
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center shadow-lg border-2 border-white cursor-ew-resize focus:outline-none focus:ring-2 focus:ring-white"
+        >
           <span className="text-xs font-bold">⟷</span>
         </div>
       </div>

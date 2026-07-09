@@ -15,7 +15,13 @@ export const compressImage = async (
       initialQuality: quality / 100,
       alwaysKeepResolution: true // Ensure we don't accidentally resize if we only meant to compress
     };
-    return await imageCompression(file, defaultOptions);
+    const result = await imageCompression(file, defaultOptions);
+    // PNG is lossless (quality is ignored) and re-encoding can grow the file;
+    // if we didn't change format and only made it bigger, keep the original.
+    if (fileType === file.type && result.size >= file.size) {
+      return file;
+    }
+    return result;
   } catch (error) {
     console.error("Error compressing image:", error);
     throw error;
@@ -181,7 +187,8 @@ export interface BatchProcessOptions {
 
 export async function batchProcessImages(
   files: File[],
-  options: BatchProcessOptions
+  options: BatchProcessOptions,
+  onProgress?: (done: number, total: number) => void
 ): Promise<File[]> {
   const results: File[] = [];
 
@@ -200,6 +207,7 @@ export async function batchProcessImages(
     }
 
     results.push(result);
+    onProgress?.(results.length, files.length);
   }
 
   return results;

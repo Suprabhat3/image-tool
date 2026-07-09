@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { UploadCloud, SlidersHorizontal } from "lucide-react";
 import CompareSlider from "@/components/CompareSlider";
 import { compressImage } from "@/utils/imageProcessor";
@@ -14,6 +14,14 @@ export default function CompareTool() {
   const [quality, setQuality] = useState(60);
   const [isProcessing, setIsProcessing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (originalUrl) URL.revokeObjectURL(originalUrl);
+      if (processedUrl) URL.revokeObjectURL(processedUrl);
+    };
+  }, [originalUrl, processedUrl]);
 
   const handleSelect = async (file: File) => {
     setOriginal(file);
@@ -65,7 +73,15 @@ export default function CompareTool() {
     <div className="w-full max-w-2xl mx-auto">
       <div
         onClick={() => fileInputRef.current?.click()}
-        className="w-full p-10 border-3 border-dashed border-primary/30 rounded-3xl bg-white/30 cursor-pointer flex flex-col items-center gap-4"
+        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          const dropped = e.dataTransfer.files?.[0];
+          if (dropped && dropped.type.startsWith("image/")) handleSelect(dropped);
+        }}
+        className={`w-full p-10 border-3 border-dashed rounded-3xl cursor-pointer flex flex-col items-center gap-4 transition-colors ${isDragging ? "border-primary bg-primary/10" : "border-primary/30 bg-white/30"}`}
       >
         {isProcessing ? (
           <p className="font-bold">Processing...</p>

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import { toast } from "@/components/Toaster";
+import React, { useEffect, useRef, useState } from "react";
 import { UploadCloud, Download, RefreshCcw, Repeat } from "lucide-react";
 import { convertImageFormat, IMAGE_FORMATS } from "@/utils/imageProcessor";
 import { downloadFile, formatBytes } from "@/utils/download";
@@ -14,6 +15,14 @@ export default function FormatConverterTool() {
   const [originalUrl, setOriginalUrl] = useState("");
   const [resultUrl, setResultUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (originalUrl) URL.revokeObjectURL(originalUrl);
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+    };
+  }, [originalUrl, resultUrl]);
 
   const handleConvert = async () => {
     if (!file) return;
@@ -24,7 +33,7 @@ export default function FormatConverterTool() {
       setOriginalUrl(URL.createObjectURL(file));
       setResultUrl(URL.createObjectURL(out));
     } catch {
-      alert("Conversion failed.");
+      toast("Conversion failed.");
     } finally {
       setIsProcessing(false);
     }
@@ -51,9 +60,20 @@ export default function FormatConverterTool() {
   return (
     <div className="w-full max-w-2xl mx-auto space-y-6">
       {!file ? (
-        <div onClick={() => fileInputRef.current?.click()} className="w-full p-10 border-3 border-dashed border-primary/30 rounded-3xl bg-white/30 cursor-pointer flex flex-col items-center gap-4">
+        <div
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            const dropped = e.dataTransfer.files?.[0];
+            if (dropped && dropped.type.startsWith("image/")) setFile(dropped);
+          }}
+          className={`w-full p-10 border-3 border-dashed rounded-3xl cursor-pointer flex flex-col items-center gap-4 transition-colors ${isDragging ? "border-primary bg-primary/10" : "border-primary/30 bg-white/30"}`}
+        >
           <UploadCloud className="w-10 h-10 text-primary" />
-          <p className="font-bold">Select an image to convert</p>
+          <p className="font-bold">Select or drop an image to convert</p>
           <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} />
         </div>
       ) : (

@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useState, useCallback } from "react";
 import { Upload, Download, Trash2, GripVertical, Settings } from "lucide-react";
 import {
@@ -63,6 +64,7 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel }) => {
       setImages((prev) => [...prev, ...newImages]);
     } catch (error) {
       console.error("Error preparing images:", error);
+      toast("Could not read one of the selected images.");
     } finally {
       setIsProcessing(false);
     }
@@ -112,6 +114,7 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel }) => {
       downloadPDF(pdf, "converted-images.pdf");
     } catch (error) {
       console.error("Error generating PDF:", error);
+      toast("Failed to generate the PDF. Please try again.");
     } finally {
       setIsProcessing(false);
     }

@@ -1,9 +1,10 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useRef, useState } from "react";
 import { UploadCloud, FileText, Download, RefreshCcw, Scissors } from "lucide-react";
 import { splitPdf, type SplitRange } from "@/utils/pdfProcessor";
-import { downloadFile, downloadFilesAsZip } from "@/utils/download";
+import { downloadFile, downloadFilesAsZip, isPdfFile } from "@/utils/download";
 
 export default function PdfSplitTool() {
   const [file, setFile] = useState<File | null>(null);
@@ -19,8 +20,13 @@ export default function PdfSplitTool() {
       .map((part) => part.trim())
       .filter(Boolean)
       .map((part) => {
-        const [start, end] = part.split("-").map(Number);
-        if (!start || !end) throw new Error(`Invalid range: ${part}`);
+        const nums = part.split("-").map((n) => Number(n.trim()));
+        const start = nums[0];
+        // A single page like "5" means the range 5-5
+        const end = nums.length > 1 ? nums[1] : nums[0];
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) {
+          throw new Error(`Invalid range: ${part}`);
+        }
         return { start, end };
       });
   };
@@ -34,7 +40,7 @@ export default function PdfSplitTool() {
       setResults(files);
     } catch (error) {
       console.error(error);
-      alert(error instanceof Error ? error.message : "Split failed.");
+      toast(error instanceof Error ? error.message : "Split failed.");
     } finally {
       setIsProcessing(false);
     }
@@ -76,7 +82,7 @@ export default function PdfSplitTool() {
       {!file ? (
         <div
           onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f?.type === "application/pdf") setFile(f); }}
+          onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && isPdfFile(f)) setFile(f); }}
           onClick={() => fileInputRef.current?.click()}
           className="w-full p-10 border-3 border-dashed border-primary/30 rounded-3xl bg-white/30 cursor-pointer flex flex-col items-center gap-4"
         >

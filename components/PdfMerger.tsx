@@ -1,13 +1,16 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { UploadCloud, FileText, ArrowUp, ArrowDown, Trash2, CheckCircle2, Download, RefreshCcw } from "lucide-react";
+import { UploadCloud, FileText, ArrowUp, ArrowDown, Trash2, Download, RefreshCcw, GripVertical } from "lucide-react";
 import { mergePdfs } from "@/utils/pdfProcessor";
+import { isPdfFile, warnIfLargeFiles } from "@/utils/download";
+import { toast } from "@/components/Toaster";
 
 export default function PdfMerger() {
   const [files, setFiles] = useState<File[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -28,21 +31,25 @@ export default function PdfMerger() {
         });
       } catch (error) {
         console.error("Preview generation failed:", error);
+        if (!isCancelled) toast("Could not merge these PDFs. One of the files may be corrupted or password-protected.");
       } finally {
         if (!isCancelled) setIsPreviewLoading(false);
       }
     };
 
-    generatePreview();
+    // Debounce so rapid add/reorder actions don't queue several full merges
+    const timer = setTimeout(generatePreview, 400);
 
     return () => {
       isCancelled = true;
+      clearTimeout(timer);
     };
   }, [files]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      const newFiles = Array.from(e.target.files).filter((file) => file.type === "application/pdf");
+      const newFiles = Array.from(e.target.files).filter(isPdfFile);
+      warnIfLargeFiles(newFiles);
       setFiles((prev) => [...prev, ...newFiles]);
     }
   };
@@ -50,7 +57,8 @@ export default function PdfMerger() {
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const newFiles = Array.from(e.dataTransfer.files).filter((file) => file.type === "application/pdf");
+      const newFiles = Array.from(e.dataTransfer.files).filter(isPdfFile);
+      warnIfLargeFiles(newFiles);
       setFiles((prev) => [...prev, ...newFiles]);
     }
   };
@@ -67,6 +75,15 @@ export default function PdfMerger() {
     const newFiles = [...files];
     [newFiles[index + 1], newFiles[index]] = [newFiles[index], newFiles[index + 1]];
     setFiles(newFiles);
+  };
+
+  const moveTo = (from: number, to: number) => {
+    setFiles((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(from, 1);
+      copy.splice(to, 0, moved);
+      return copy;
+    });
   };
 
   const removeFile = (index: number) => {
@@ -124,8 +141,22 @@ export default function PdfMerger() {
             
             <ul className="space-y-2 mb-6 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
               {files.map((file, idx) => (
-                <li key={`${file.name}-${idx}`} className="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-100 shadow-sm group">
+                <li
+                  key={`${file.name}-${idx}`}
+                  draggable
+                  onDragStart={() => setDraggedIndex(idx)}
+                  onDragEnd={() => setDraggedIndex(null)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (draggedIndex !== null && draggedIndex !== idx) {
+                      moveTo(draggedIndex, idx);
+                      setDraggedIndex(idx);
+                    }
+                  }}
+                  className={`flex items-center justify-between p-3 bg-white rounded-xl border border-gray-100 shadow-sm group cursor-grab active:cursor-grabbing ${draggedIndex === idx ? "opacity-50 ring-2 ring-primary" : ""}`}
+                >
                   <div className="flex items-center gap-3 truncate pr-4">
+                    <GripVertical className="w-4 h-4 text-gray-300 shrink-0" />
                     <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
                       {idx + 1}
                     </div>
@@ -133,13 +164,13 @@ export default function PdfMerger() {
                     <span className="text-sm font-medium truncate text-gray-700">{file.name}</span>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <button onClick={() => moveUp(idx)} disabled={idx === 0} className="p-1.5 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-md disabled:opacity-30">
+                    <button onClick={() => moveUp(idx)} disabled={idx === 0} aria-label={`Move ${file.name} up`} className="p-1.5 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-md disabled:opacity-30">
                       <ArrowUp className="w-4 h-4" />
                     </button>
-                    <button onClick={() => moveDown(idx)} disabled={idx === files.length - 1} className="p-1.5 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-md disabled:opacity-30">
+                    <button onClick={() => moveDown(idx)} disabled={idx === files.length - 1} aria-label={`Move ${file.name} down`} className="p-1.5 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-md disabled:opacity-30">
                       <ArrowDown className="w-4 h-4" />
                     </button>
-                    <button onClick={() => removeFile(idx)} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-md ml-1">
+                    <button onClick={() => removeFile(idx)} aria-label={`Remove ${file.name}`} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-md ml-1">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -158,7 +189,10 @@ export default function PdfMerger() {
               />
               
               <a
-                href={previewUrl || "#"}
+                href={files.length >= 2 && !isPreviewLoading && previewUrl ? previewUrl : undefined}
+                onClick={(e) => {
+                  if (files.length < 2 || isPreviewLoading || !previewUrl) e.preventDefault();
+                }}
                 download={files.length >= 2 && !isPreviewLoading ? "merged_document.pdf" : undefined}
                 className={`w-full py-4 rounded-xl font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2 ${
                   files.length < 2 || isPreviewLoading 

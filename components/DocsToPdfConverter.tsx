@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useState, useRef, useEffect } from "react";
 import {
   UploadCloud,
@@ -34,7 +35,7 @@ export default function DocsToPdfConverter() {
 
   const handleFileSelect = (selected: File) => {
     if (!isDocxFile(selected)) {
-      alert("Please select a valid .docx Word document.");
+      toast("Please select a valid .docx Word document.");
       return;
     }
     setFile(selected);
@@ -72,7 +73,7 @@ export default function DocsToPdfConverter() {
       });
     } catch (error) {
       console.error("Failed to convert document:", error);
-      alert(error instanceof Error ? error.message : "Failed to convert document. Please try again with a valid .docx file.");
+      toast(error instanceof Error ? error.message : "Failed to convert document. Please try again with a valid .docx file.");
     } finally {
       setIsProcessing(false);
     }

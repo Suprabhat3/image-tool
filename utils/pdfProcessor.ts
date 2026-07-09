@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import mammoth from 'mammoth';
-import { PDFDocument, PDFName, PDFRawStream, StandardFonts, rgb, degrees } from 'pdf-lib';
+import { PDFDocument, PDFArray, PDFName, PDFRawStream, StandardFonts, rgb, degrees } from 'pdf-lib';
 import { compressImage } from './imageProcessor';
 import { convertHtmlToPdf, applyDefaultContentStyles } from './htmlToPdf';
 
@@ -74,12 +74,32 @@ export const getImageDimensions = (file: File): Promise<{ width: number; height:
 export const prepareImagesForPDF = async (files: File[]): Promise<ImageForPDF[]> => {
   return Promise.all(
     files.map(async (file) => {
-      const dataUrl = await fileToDataUrl(file);
-      const dimensions = await getImageDimensions(file);
+      // jsPDF only reliably decodes JPEG and PNG; re-encode anything else
+      // (WEBP, GIF, AVIF, ...) to JPEG via canvas.
+      if (file.type === 'image/jpeg' || file.type === 'image/png') {
+        const dataUrl = await fileToDataUrl(file);
+        const dimensions = await getImageDimensions(file);
+        return { file, ...dimensions, dataUrl };
+      }
+      const sourceUrl = await fileToDataUrl(file);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error(`Could not decode image: ${file.name}`));
+        el.src = sourceUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
       return {
         file,
-        ...dimensions,
-        dataUrl,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+        dataUrl: canvas.toDataURL('image/jpeg', 0.92),
       };
     })
   );
@@ -151,7 +171,14 @@ export const createPDFFromImages = async (
     const y = margin + (contentHeight - scaled.height) / 2;
 
     // Add image to PDF
-    pdf.addImage(image.dataUrl, 'JPEG', x, y, scaled.width, scaled.height);
+    pdf.addImage(
+      image.dataUrl,
+      image.dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG',
+      x,
+      y,
+      scaled.width,
+      scaled.height
+    );
   }
 
   return pdf;
@@ -183,9 +210,11 @@ export const createGridPDF = async (
   const cellWidth = contentWidth / imagesPerRow;
   const padding = 2;
 
-  let currentPage = 0;
   let imagesOnPage = 0;
-  const imagesPerPage = imagesPerRow * Math.floor(contentHeight / cellWidth);
+  // At least one row per page; size rows so the grid always fits the page.
+  const rowsPerPage = Math.max(1, Math.floor(contentHeight / cellWidth));
+  const cellHeight = Math.min(cellWidth, contentHeight / rowsPerPage);
+  const imagesPerPage = imagesPerRow * rowsPerPage;
 
   for (let i = 0; i < images.length; i++) {
     const image = images[i];
@@ -194,14 +223,12 @@ export const createGridPDF = async (
     // Add new page if needed
     if (imagesOnPage > 0 && imagesOnPage % imagesPerPage === 0) {
       pdf.addPage();
-      currentPage++;
       imagesOnPage = 0;
     }
 
     const row = Math.floor(imagesOnPage / imagesPerRow);
     const col = imagesOnPage % imagesPerRow;
 
-    const cellHeight = cellWidth;
     const maxImgWidth = cellWidth - 2 * padding;
     const maxImgHeight = cellHeight - 2 * padding;
 
@@ -215,7 +242,14 @@ export const createGridPDF = async (
     const x = margin + col * cellWidth + (cellWidth - scaled.width) / 2;
     const y = margin + row * cellHeight + (cellHeight - scaled.height) / 2;
 
-    pdf.addImage(image.dataUrl, 'JPEG', x, y, scaled.width, scaled.height);
+    pdf.addImage(
+      image.dataUrl,
+      image.dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG',
+      x,
+      y,
+      scaled.width,
+      scaled.height
+    );
 
     imagesOnPage++;
   }
@@ -455,6 +489,14 @@ export async function addPageNumbersAndHeaders(
   return new File([bytes as BlobPart], newName, { type: 'application/pdf' });
 }
 
+/** Inflate a zlib (FlateDecode) compressed byte stream in the browser. */
+async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([bytes as unknown as BlobPart])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
 export async function compressPdf(file: File, quality: number): Promise<File> {
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer);
@@ -469,22 +511,42 @@ export async function compressPdf(file: File, quality: number): Promise<File> {
     if (subtype !== PDFName.of('Image')) continue;
 
     const filter = dict.get(PDFName.of('Filter'));
-    
-    // Only attempt to compress JPEG images (DCTDecode)
-    if (filter !== PDFName.of('DCTDecode')) {
+
+    // The Filter entry may be a single name or an array of names
+    // (e.g. [FlateDecode, DCTDecode]). We handle JPEG images (DCTDecode as
+    // the final filter), inflating any preceding FlateDecode pass ourselves.
+    let filterNames: string[];
+    if (filter instanceof PDFName) {
+      filterNames = [filter.decodeText()];
+    } else if (filter instanceof PDFArray) {
+      filterNames = filter.asArray().map((f) => (f instanceof PDFName ? f.decodeText() : ''));
+    } else {
       continue;
     }
 
+    if (filterNames[filterNames.length - 1] !== 'DCTDecode') continue;
+    const preFilters = filterNames.slice(0, -1);
+    if (!preFilters.every((f) => f === 'FlateDecode')) continue;
+
     try {
-      const imageBytes = pdfObject.contents;
+      let imageBytes: Uint8Array = pdfObject.contents;
+      for (const _ of preFilters) {
+        imageBytes = await inflate(imageBytes);
+      }
+
       const blob = new Blob([imageBytes as any], { type: 'image/jpeg' });
       const imageFile = new File([blob], 'image.jpg', { type: 'image/jpeg' });
-      
+
       const compressedImageFile = await compressImage(imageFile, quality, 'image/jpeg');
       const compressedBytes = new Uint8Array(await compressedImageFile.arrayBuffer());
-      
+      // Keep the original if recompression didn't actually shrink the image
+      if (compressedBytes.length >= imageBytes.length) continue;
+
       (pdfObject as any).contents = compressedBytes;
       dict.set(PDFName.of('Length'), pdfDoc.context.obj(compressedBytes.length));
+      // The stream is now plain JPEG bytes
+      dict.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
+      dict.delete(PDFName.of('DecodeParms'));
     } catch (error) {
       console.warn(`Failed to compress image stream at ref ${ref}, skipping:`, error);
     }

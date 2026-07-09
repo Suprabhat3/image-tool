@@ -1,9 +1,11 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useEffect, useRef, useState } from "react";
 import { UploadCloud, FileText, Download, RefreshCcw, RotateCw, ArrowUp, ArrowDown } from "lucide-react";
 import { getPdfPageCount, rotateReorderPdf } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
+import { renderPdfThumbnails } from "@/utils/pdfThumbnails";
 
 interface PageItem {
   id: number;
@@ -17,12 +19,26 @@ export default function PdfRotateTool() {
   const [result, setResult] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [thumbs, setThumbs] = useState<string[]>([]);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!file) return;
+    if (!file) {
+      setThumbs([]);
+      return;
+    }
+    let cancelled = false;
     getPdfPageCount(file).then((count) => {
+      if (cancelled) return;
       setPages(Array.from({ length: count }, (_, i) => ({ id: i, rotation: 0 })));
     });
+    renderPdfThumbnails(file).then((t) => {
+      if (!cancelled) setThumbs(t);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [file]);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -59,7 +75,7 @@ export default function PdfRotateTool() {
         return URL.createObjectURL(out);
       });
     } catch (error) {
-      alert("Failed to process PDF.");
+      toast("Failed to process PDF.");
     } finally {
       setIsProcessing(false);
     }
@@ -82,9 +98,20 @@ export default function PdfRotateTool() {
   return (
     <div className="w-full max-w-2xl mx-auto space-y-6">
       {!file ? (
-        <div onClick={() => fileInputRef.current?.click()} className="w-full p-10 border-3 border-dashed border-primary/30 rounded-3xl bg-white/30 cursor-pointer flex flex-col items-center gap-4">
+        <div
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            const dropped = e.dataTransfer.files?.[0];
+            if (dropped && (dropped.type === "application/pdf" || dropped.name.toLowerCase().endsWith(".pdf"))) setFile(dropped);
+          }}
+          className={`w-full p-10 border-3 border-dashed rounded-3xl cursor-pointer flex flex-col items-center gap-4 transition-colors ${isDragging ? "border-primary bg-primary/10" : "border-primary/30 bg-white/30"}`}
+        >
           <UploadCloud className="w-10 h-10 text-primary" />
-          <p className="font-bold">Upload PDF to rotate or reorder pages</p>
+          <p className="font-bold">Upload or drop a PDF to rotate or reorder pages</p>
           <input ref={fileInputRef} type="file" accept=".pdf" className="hidden" onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} />
         </div>
       ) : (
@@ -92,12 +119,40 @@ export default function PdfRotateTool() {
           <p className="font-bold flex items-center gap-2"><FileText className="w-5 h-5" /> {file.name} — {pages.length} pages</p>
           <ul className="space-y-2 max-h-64 overflow-y-auto">
             {pages.map((p, i) => (
-              <li key={`${p.id}-${i}`} className="flex items-center gap-2 p-3 bg-white rounded-xl border">
-                <span className="w-8 h-8 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center">{i + 1}</span>
-                <span className="flex-1 text-sm">Original page {p.id + 1} · {p.rotation}°</span>
-                <button onClick={() => rotatePage(i)} className="p-1.5 rounded hover:bg-primary/10"><RotateCw className="w-4 h-4" /></button>
-                <button onClick={() => movePage(i, -1)} disabled={i === 0} className="p-1.5 rounded hover:bg-primary/10 disabled:opacity-30"><ArrowUp className="w-4 h-4" /></button>
-                <button onClick={() => movePage(i, 1)} disabled={i === pages.length - 1} className="p-1.5 rounded hover:bg-primary/10 disabled:opacity-30"><ArrowDown className="w-4 h-4" /></button>
+              <li
+                key={`${p.id}-${i}`}
+                draggable
+                onDragStart={() => setDraggedIndex(i)}
+                onDragEnd={() => setDraggedIndex(null)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (draggedIndex !== null && draggedIndex !== i) {
+                    setPages((prev) => {
+                      const copy = [...prev];
+                      const [moved] = copy.splice(draggedIndex, 1);
+                      copy.splice(i, 0, moved);
+                      return copy;
+                    });
+                    setDraggedIndex(i);
+                  }
+                }}
+                className={`flex items-center gap-2 p-3 bg-white rounded-xl border cursor-grab active:cursor-grabbing ${draggedIndex === i ? "opacity-50 ring-2 ring-primary" : ""}`}
+              >
+                <span className="w-8 h-8 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
+                {thumbs[p.id] ? (
+                  <img
+                    src={thumbs[p.id]}
+                    alt={`Page ${p.id + 1} preview`}
+                    className="w-10 h-14 object-contain bg-gray-50 rounded border shrink-0 transition-transform pointer-events-none"
+                    style={{ transform: `rotate(${p.rotation}deg)` }}
+                  />
+                ) : (
+                  <span className="w-10 h-14 bg-gray-100 rounded border shrink-0 animate-pulse" />
+                )}
+                <span className="flex-1 text-sm min-w-0 truncate">Original page {p.id + 1} · {p.rotation}°</span>
+                <button onClick={() => rotatePage(i)} aria-label={`Rotate page ${i + 1}`} className="p-1.5 rounded hover:bg-primary/10"><RotateCw className="w-4 h-4" /></button>
+                <button onClick={() => movePage(i, -1)} disabled={i === 0} aria-label={`Move page ${i + 1} up`} className="p-1.5 rounded hover:bg-primary/10 disabled:opacity-30"><ArrowUp className="w-4 h-4" /></button>
+                <button onClick={() => movePage(i, 1)} disabled={i === pages.length - 1} aria-label={`Move page ${i + 1} down`} className="p-1.5 rounded hover:bg-primary/10 disabled:opacity-30"><ArrowDown className="w-4 h-4" /></button>
               </li>
             ))}
           </ul>

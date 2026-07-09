@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import { toast } from "@/components/Toaster";
+import React, { useState, useRef, useEffect } from "react";
 import { UploadCloud, FileText, Download, RefreshCcw, CheckCircle2, Zap } from "lucide-react";
 import { compressPdf } from "@/utils/pdfProcessor";
+import { isPdfFile, warnIfLargeFiles } from "@/utils/download";
 
 export default function PdfCompressor() {
   const [file, setFile] = useState<File | null>(null);
@@ -10,15 +12,27 @@ export default function PdfCompressor() {
   const [compressedFile, setCompressedFile] = useState<File | null>(null);
   const [quality, setQuality] = useState(60);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!compressedFile) {
+      setDownloadUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(compressedFile);
+    setDownloadUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [compressedFile]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const selected = e.target.files[0];
-      if (selected.type === "application/pdf") {
+      if (isPdfFile(selected)) {
+        warnIfLargeFiles([selected]);
         setFile(selected);
         setCompressedFile(null);
       } else {
-        alert("Please select a valid PDF file.");
+        toast("Please select a valid PDF file.");
       }
     }
   };
@@ -27,11 +41,12 @@ export default function PdfCompressor() {
     e.preventDefault();
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const selected = e.dataTransfer.files[0];
-      if (selected.type === "application/pdf") {
+      if (isPdfFile(selected)) {
+        warnIfLargeFiles([selected]);
         setFile(selected);
         setCompressedFile(null);
       } else {
-        alert("Please drop a valid PDF file.");
+        toast("Please drop a valid PDF file.");
       }
     }
   };
@@ -44,7 +59,7 @@ export default function PdfCompressor() {
       setCompressedFile(result);
     } catch (error) {
       console.error("Failed to compress PDF:", error);
-      alert("Failed to compress PDF. Please try again.");
+      toast("Failed to compress PDF. Please try again.");
     } finally {
       setIsProcessing(false);
     }
@@ -68,7 +83,6 @@ export default function PdfCompressor() {
     const newSize = compressedFile.size;
     const reduction = originalSize > 0 ? ((originalSize - newSize) / originalSize) * 100 : 0;
     const isSmaller = newSize < originalSize;
-    const url = URL.createObjectURL(compressedFile);
 
     return (
       <div className="w-full max-w-2xl mx-auto p-6 sm:p-10 bg-white/40 backdrop-blur-xl border border-white/50 rounded-3xl shadow-xl flex flex-col items-center justify-center text-center gap-6 animate-fade-in-up">
@@ -109,7 +123,7 @@ export default function PdfCompressor() {
             Compress Another
           </button>
           <a
-            href={url}
+            href={downloadUrl ?? undefined}
             download={compressedFile.name}
             className="flex-1 py-3 px-6 rounded-xl font-bold text-white bg-primary hover:bg-primary/90 shadow-lg hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
           >

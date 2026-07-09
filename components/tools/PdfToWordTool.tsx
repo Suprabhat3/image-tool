@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useRef, useState } from "react";
 import { UploadCloud, FileText, Download, RefreshCcw, FileType } from "lucide-react";
 import { convertPdfToWord } from "@/utils/pdfToWord";
@@ -10,6 +11,7 @@ export default function PdfToWordTool() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [result, setResult] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const handleConvert = async () => {
     if (!file) return;
@@ -19,7 +21,7 @@ export default function PdfToWordTool() {
       setResult(out);
     } catch (error) {
       console.error(error);
-      alert("Conversion failed. Scanned PDFs may not have extractable text.");
+      toast("Conversion failed. Scanned PDFs may not have extractable text.");
     } finally {
       setIsProcessing(false);
     }
@@ -48,9 +50,20 @@ export default function PdfToWordTool() {
   return (
     <div className="w-full max-w-2xl mx-auto space-y-6">
       {!file ? (
-        <div onClick={() => fileInputRef.current?.click()} className="w-full p-10 border-3 border-dashed border-primary/30 rounded-3xl bg-white/30 cursor-pointer flex flex-col items-center gap-4">
+        <div
+          onClick={() => fileInputRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            const dropped = e.dataTransfer.files?.[0];
+            if (dropped && (dropped.type === "application/pdf" || dropped.name.toLowerCase().endsWith(".pdf"))) setFile(dropped);
+          }}
+          className={`w-full p-10 border-3 border-dashed rounded-3xl cursor-pointer flex flex-col items-center gap-4 transition-colors ${isDragging ? "border-primary bg-primary/10" : "border-primary/30 bg-white/30"}`}
+        >
           <UploadCloud className="w-10 h-10 text-primary" />
-          <p className="font-bold">Upload PDF to convert to Word</p>
+          <p className="font-bold">Upload or drop a PDF to convert to Word</p>
           <input ref={fileInputRef} type="file" accept=".pdf" className="hidden" onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} />
         </div>
       ) : (

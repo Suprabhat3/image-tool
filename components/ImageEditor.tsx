@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/Toaster";
 import React, { useState, useCallback, useEffect } from "react";
 import Cropper from "react-easy-crop";
 import { Settings, Check, X, RefreshCcw } from "lucide-react";
@@ -167,7 +168,7 @@ export default function ImageEditor({
       onProcess(file, compressedFile);
     } catch (error) {
       console.error(error);
-      alert("Error processing image.");
+      toast("Error processing image.");
     } finally {
       setIsProcessing(false);
     }

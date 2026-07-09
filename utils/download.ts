@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { toast } from '@/components/Toaster';
 
 export async function downloadFilesAsZip(files: File[], zipName: string): Promise<void> {
   const zip = new JSZip();
@@ -23,6 +24,26 @@ export function downloadFile(file: File): void {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+// Some OS/browser combinations report an empty MIME type for PDFs picked via
+// drag-and-drop, so fall back to the file extension.
+export function isPdfFile(file: File): boolean {
+  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+}
+
+/**
+ * Everything is processed on-device, so very large inputs can freeze the tab.
+ * Shows an informational toast when any file exceeds the limit.
+ */
+export function warnIfLargeFiles(files: File[], limitMB: number = 50): void {
+  const large = files.filter((f) => f.size > limitMB * 1024 * 1024);
+  if (large.length > 0) {
+    toast(
+      `${large.length === 1 ? `"${large[0].name}" is` : `${large.length} files are`} over ${limitMB} MB. Processing happens in your browser and may take a while.`,
+      'info'
+    );
+  }
 }
 
 export function formatBytes(bytes: number): string {

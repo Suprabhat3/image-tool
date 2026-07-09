@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback } from "react";
-import { UploadCloud } from "lucide-react";
+import React, { useCallback, useEffect } from "react";
+import { UploadCloud, ClipboardPaste } from "lucide-react";
 
 interface DropzoneProps {
   onImageSelect: (file: File) => void;
@@ -9,6 +9,35 @@ interface DropzoneProps {
 
 export default function Dropzone({ onImageSelect }: DropzoneProps) {
   const [isDragging, setIsDragging] = React.useState(false);
+
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      // Don't hijack paste while the user is typing in an input/textarea
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            onImageSelect(file);
+            return;
+          }
+        }
+      }
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [onImageSelect]);
 
   const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -72,6 +101,18 @@ export default function Dropzone({ onImageSelect }: DropzoneProps) {
         </h3>
         <p className="text-secondary-foreground/75 text-base sm:text-lg">
           or click to browse from your computer
+        </p>
+        <p className="mt-2 flex items-center justify-center gap-1.5 text-sm font-medium text-secondary-foreground/60">
+          <ClipboardPaste className="w-4 h-4" />
+          Tip: press{" "}
+          <kbd className="px-1.5 py-0.5 rounded-md bg-foreground/5 border border-foreground/10 text-xs font-semibold">
+            Ctrl
+          </kbd>
+          +
+          <kbd className="px-1.5 py-0.5 rounded-md bg-foreground/5 border border-foreground/10 text-xs font-semibold">
+            V
+          </kbd>{" "}
+          to paste an image from your clipboard
         </p>
       </div>
       <input
