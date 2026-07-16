@@ -1,10 +1,12 @@
-"use client";
 import ToolPageLayout from "@/components/ToolPageLayout";
 import ScanToPdfTool from "@/components/tools/ScanToPdfTool";
-import { Camera } from "lucide-react";
-export default function Page() {
+import { buildToolMetadata } from "@/lib/seo";
+
+export const metadata = buildToolMetadata("/scan-to-pdf");
+
+export default function ScanToPdfPage() {
   return (
-    <ToolPageLayout title="Scan to PDF" description="Use your camera or upload photos to create a multi-page PDF scan." badge="Capture" icon={Camera}>
+    <ToolPageLayout href="/scan-to-pdf">
       <ScanToPdfTool />
     </ToolPageLayout>
   );

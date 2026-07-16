@@ -1,10 +1,12 @@
-"use client";
 import ToolPageLayout from "@/components/ToolPageLayout";
 import OfficeToPdfTool from "@/components/tools/OfficeToPdfTool";
-import { Presentation } from "lucide-react";
-export default function Page() {
+import { buildToolMetadata } from "@/lib/seo";
+
+export const metadata = buildToolMetadata("/ppt-to-pdf");
+
+export default function PptToPdfPage() {
   return (
-    <ToolPageLayout title="PPT to PDF" description="Convert PowerPoint presentations (.pptx) to PDF in your browser." badge="Convert" icon={Presentation}>
+    <ToolPageLayout href="/ppt-to-pdf">
       <OfficeToPdfTool type="pptx" />
     </ToolPageLayout>
   );

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Toaster from "@/components/Toaster";
+import JsonLd from "@/components/JsonLd";
+import { siteUrl, webSiteLd } from "@/lib/seo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,30 +15,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const rawSiteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  "https://image-tools.suprabhat.site";
-
-const siteUrl = rawSiteUrl.startsWith("http")
-  ? rawSiteUrl
-  : `https://${rawSiteUrl}`;
-
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "ImageTool | On-Device Image Processing & Compression",
-    template: "%s | ImageTool",
+    default: "TinyTools | Free Online Image & PDF Tools — 100% Private",
+    template: "%s | TinyTools",
   },
   description:
-    "Crop, resize, and radically compress images directly in your browser. Zero server uploads, absolute privacy, and blazingly fast entirely on your device.",
+    "Free image and PDF tools that run entirely in your browser: compress, convert, crop, merge, split, and more. Zero uploads, absolute privacy.",
   keywords: [
     "image compression",
     "image resizer",
-    "crop image",
+    "pdf tools",
+    "merge pdf",
+    "compress pdf",
     "client-side processing",
     "privacy image tool",
-    "nextjs image tool",
     "webp converter",
   ],
   authors: [{ name: "Suprabhat" }],
@@ -51,24 +45,24 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: siteUrl,
-    title: "ImageTool | On-Device Image Processing",
+    title: "TinyTools | Free Online Image & PDF Tools",
     description:
-      "Crop, resize, and radically compress images directly in your browser with absolute privacy.",
-    siteName: "ImageTool",
+      "Compress images, convert formats, and edit PDFs directly in your browser with absolute privacy.",
+    siteName: "TinyTools",
     images: [
       {
         url: "/image-logo.png",
         width: 512,
         height: 512,
-        alt: "ImageTool Logo",
+        alt: "TinyTools Logo",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ImageTool | On-Device Image Processing",
+    title: "TinyTools | Free Online Image & PDF Tools",
     description:
-      "Crop, resize, and radically compress images directly in your browser with absolute privacy.",
+      "Compress images, convert formats, and edit PDFs directly in your browser with absolute privacy.",
     images: ["/image-logo.png"],
     creator: "@suprabhat_3",
   },
@@ -95,6 +89,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        <JsonLd data={webSiteLd()} />
         {children}
         <Toaster />
       </body>

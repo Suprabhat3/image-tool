@@ -1,10 +1,12 @@
-"use client";
 import ToolPageLayout from "@/components/ToolPageLayout";
 import OfficeToPdfTool from "@/components/tools/OfficeToPdfTool";
-import { Sheet } from "lucide-react";
-export default function Page() {
+import { buildToolMetadata } from "@/lib/seo";
+
+export const metadata = buildToolMetadata("/excel-to-pdf");
+
+export default function ExcelToPdfPage() {
   return (
-    <ToolPageLayout title="Excel to PDF" description="Convert Excel spreadsheets (.xlsx, .xls) to PDF with all sheets included." badge="Convert" icon={Sheet}>
+    <ToolPageLayout href="/excel-to-pdf">
       <OfficeToPdfTool type="excel" />
     </ToolPageLayout>
   );

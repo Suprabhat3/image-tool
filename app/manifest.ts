@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ImageTool - Privacy First Image Processing",
-    short_name: "ImageTool",
-    description: "Crop, resize, and radically compress images directly in your browser. Zero server uploads.",
+    name: "TinyTools - Free Private Image & PDF Tools",
+    short_name: "TinyTools",
+    description: "Compress images, convert formats, and edit PDFs directly in your browser. Zero server uploads.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

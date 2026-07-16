@@ -1,22 +1,47 @@
-"use client";
-
-import React from "react";
 import Link from "next/link";
-import { ArrowLeft, LayoutGrid, Sparkles } from "lucide-react";
+import { LayoutGrid, Sparkles } from "lucide-react";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import ToolsGrid, { PopularToolsRow } from "@/components/ToolsGrid";
-import { pdfToolCategories, imageToolCategories, popularTools } from "@/lib/tools-config";
+import Breadcrumbs from "@/components/Breadcrumbs";
+import JsonLd from "@/components/JsonLd";
+import { FaqSection } from "@/components/ToolPageLayout";
+import {
+  pdfToolCategories,
+  imageToolCategories,
+  popularTools,
+  allTools,
+  getCategoryPage,
+} from "@/lib/tools-config";
+import {
+  buildCategoryMetadata,
+  collectionPageLd,
+  breadcrumbLd,
+  faqPageLd,
+} from "@/lib/seo";
+
+export const metadata = buildCategoryMetadata("/tools");
+
+const BREADCRUMBS = [
+  { name: "Home", href: "/" },
+  { name: "All Tools", href: "/tools" },
+];
 
 export default function ToolsPage() {
+  const page = getCategoryPage("/tools")!;
+
   return (
     <main className="min-h-screen bg-background relative overflow-hidden flex flex-col font-sans">
+      <JsonLd data={[collectionPageLd(page, allTools), breadcrumbLd(BREADCRUMBS), faqPageLd(page.faqs)]} />
+
       <div className="absolute inset-0 bg-grid-pattern pointer-events-none z-0" />
-      <div className="absolute top-[-10%] left-[-10%] w-[600px] h-[600px] bg-primary/20 rounded-full mix-blend-multiply filter blur-[120px] animate-blob z-0" />
+      <div className="absolute top-[-10%] left-[-10%] w-150 h-150 bg-primary/20 rounded-full mix-blend-multiply filter blur-[120px] animate-blob z-0" />
 
       <SiteNav />
 
       <div className="relative z-10 w-full max-w-6xl mx-auto px-4 flex flex-col gap-12 flex-1 pt-4 pb-16">
+        <Breadcrumbs items={BREADCRUMBS} />
+
         <header className="text-center space-y-4 max-w-3xl mx-auto">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-primary/5 rounded-full border border-primary/20 text-sm font-bold text-primary">
             <LayoutGrid className="w-4 h-4" /> Tool Hub
@@ -24,9 +49,7 @@ export default function ToolsPage() {
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground">
             Every tool in one place
           </h1>
-          <p className="text-secondary-foreground text-base sm:text-lg">
-            Image editing, PDF conversion, compression, and more — all private, all in your browser.
-          </p>
+          <p className="text-secondary-foreground text-base sm:text-lg">{page.intro}</p>
         </header>
 
         <section>
@@ -53,9 +76,7 @@ export default function ToolsPage() {
           <ToolsGrid categories={pdfToolCategories} columns={3} />
         </section>
 
-        <Link href="/" className="flex items-center justify-center gap-2 text-primary font-medium text-sm">
-          <ArrowLeft className="w-4 h-4" /> Back to Home
-        </Link>
+        <FaqSection faqs={page.faqs} />
       </div>
 
       <SiteFooter />

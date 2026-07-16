@@ -1,10 +1,12 @@
-"use client";
 import ToolPageLayout from "@/components/ToolPageLayout";
 import PdfSplitTool from "@/components/tools/PdfSplitTool";
-import { Scissors } from "lucide-react";
-export default function Page() {
+import { buildToolMetadata } from "@/lib/seo";
+
+export const metadata = buildToolMetadata("/pdf-split");
+
+export default function PdfSplitPage() {
   return (
-    <ToolPageLayout title="Split PDF" description="Split a PDF into separate files by page or custom ranges." badge="Extract Pages" icon={Scissors}>
+    <ToolPageLayout href="/pdf-split">
       <PdfSplitTool />
     </ToolPageLayout>
   );

@@ -1,10 +1,12 @@
-"use client";
 import ToolPageLayout from "@/components/ToolPageLayout";
 import PdfRotateTool from "@/components/tools/PdfRotateTool";
-import { RotateCw } from "lucide-react";
-export default function Page() {
+import { buildToolMetadata } from "@/lib/seo";
+
+export const metadata = buildToolMetadata("/pdf-rotate");
+
+export default function PdfRotatePage() {
   return (
-    <ToolPageLayout title="Rotate & Reorder Pages" description="Rotate individual pages and rearrange their order before downloading." badge="Edit Pages" icon={RotateCw}>
+    <ToolPageLayout href="/pdf-rotate">
       <PdfRotateTool />
     </ToolPageLayout>
   );

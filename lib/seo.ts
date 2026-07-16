@@ -1,0 +1,183 @@
+import type { Metadata } from "next";
+import {
+  getTool,
+  getCategoryPage,
+  type ToolCard,
+  type ToolFaq,
+  type CategoryPageInfo,
+} from "@/lib/tools-config";
+
+const rawSiteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  process.env.NEXT_PUBLIC_APP_URL ||
+  "https://tiny-tools.suprabhat.site";
+
+export const siteUrl = rawSiteUrl.startsWith("http")
+  ? rawSiteUrl
+  : `https://${rawSiteUrl}`;
+
+export const siteName = "TinyTools";
+
+export function absoluteUrl(path: string): string {
+  return `${siteUrl}${path === "/" ? "" : path}`;
+}
+
+function pageMetadata({
+  title,
+  description,
+  keywords,
+  path,
+}: {
+  title: string;
+  description: string;
+  keywords: string[];
+  path: string;
+}): Metadata {
+  const url = absoluteUrl(path);
+  return {
+    title,
+    description,
+    keywords,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      url,
+      title: `${title} | ${siteName}`,
+      description,
+      siteName,
+      images: [{ url: "/image-logo.png", width: 512, height: 512, alt: siteName }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | ${siteName}`,
+      description,
+      images: ["/image-logo.png"],
+      creator: "@suprabhat_3",
+    },
+  };
+}
+
+export function buildToolMetadata(href: string): Metadata {
+  const tool = getTool(href);
+  if (!tool) throw new Error(`Unknown tool href: ${href}`);
+  return pageMetadata({
+    title: tool.seoTitle,
+    description: tool.seoDescription,
+    keywords: tool.keywords,
+    path: tool.href,
+  });
+}
+
+export function buildCategoryMetadata(href: string): Metadata {
+  const page = getCategoryPage(href);
+  if (!page) throw new Error(`Unknown category href: ${href}`);
+  return pageMetadata({
+    title: page.seoTitle,
+    description: page.seoDescription,
+    keywords: page.keywords,
+    path: page.href,
+  });
+}
+
+export function buildPageMetadata(input: {
+  title: string;
+  description: string;
+  keywords?: string[];
+  path: string;
+}): Metadata {
+  return pageMetadata({ keywords: [], ...input });
+}
+
+// ---------------------------------------------------------------------------
+// JSON-LD builders (schema.org)
+// ---------------------------------------------------------------------------
+
+export interface BreadcrumbItem {
+  name: string;
+  href: string;
+}
+
+export function webSiteLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: siteName,
+    url: siteUrl,
+    description:
+      "Free online image and PDF tools that run 100% in your browser. No uploads, no sign-up, complete privacy.",
+    publisher: {
+      "@type": "Person",
+      name: "Suprabhat",
+      url: "https://suprabhat.site",
+    },
+  };
+}
+
+export function softwareApplicationLd(tool: ToolCard) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: tool.seoTitle,
+    url: absoluteUrl(tool.href),
+    description: tool.seoDescription,
+    applicationCategory: "UtilitiesApplication",
+    operatingSystem: "Any (browser-based)",
+    browserRequirements: "Requires a modern web browser with JavaScript",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  };
+}
+
+export function faqPageLd(faqs: ToolFaq[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+}
+
+export function breadcrumbLd(items: BreadcrumbItem[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: item.name,
+      item: absoluteUrl(item.href),
+    })),
+  };
+}
+
+export function collectionPageLd(page: CategoryPageInfo, tools: ToolCard[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: page.seoTitle,
+    url: absoluteUrl(page.href),
+    description: page.seoDescription,
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: tools.map((tool, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        name: tool.title,
+        url: absoluteUrl(tool.href),
+      })),
+    },
+  };
+}
+
+/** Breadcrumb trail for a tool page: Home › Category › Tool. */
+export function toolBreadcrumbs(tool: ToolCard): BreadcrumbItem[] {
+  const categoryHref = tool.category === "image" ? "/image-tools" : "/pdf-tools";
+  const categoryLabel = tool.category === "image" ? "Image Tools" : "PDF Tools";
+  return [
+    { name: "Home", href: "/" },
+    { name: categoryLabel, href: categoryHref },
+    { name: tool.title, href: tool.href },
+  ];
+}
