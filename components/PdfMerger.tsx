@@ -1,84 +1,95 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
-import { UploadCloud, FileText, ArrowUp, ArrowDown, Trash2, Download, RefreshCcw, GripVertical } from "lucide-react";
-import { mergePdfs } from "@/utils/pdfProcessor";
-import { isPdfFile, warnIfLargeFiles } from "@/utils/download";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Download, Layers, Loader2 } from "lucide-react";
+import FileDrop from "@/components/ui/FileDrop";
+import FileLedger, { type LedgerItem } from "@/components/ui/FileLedger";
+import PdfPreview from "@/components/ui/PdfPreview";
+import ResultCard from "@/components/ui/ResultCard";
+import { Button } from "@/components/ui/Button";
+import { Folder } from "@/components/ui/Folder";
+import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import { toast } from "@/components/Toaster";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { takeHandoff } from "@/lib/handoff";
+import { inspectPdf, mergePdfs } from "@/utils/pdfProcessor";
+import { renderPdfThumbnails } from "@/utils/pdfThumbnails";
+import { downloadFile } from "@/utils/download";
+import { formatBytes } from "@/utils/files";
 
+const HREF = "/pdf-merge";
+
+interface Entry {
+  id: string;
+  file: File;
+  /** null while the file is still being checked. */
+  pages: number | null;
+  problem?: "encrypted" | "unreadable";
+  thumb?: string;
+}
+
+let seq = 0;
+const makeEntry = (file: File): Entry => ({ id: `m${++seq}`, file, pages: null });
+
+/**
+ * Merge PDFs. Merging runs only when asked ("Merge PDFs"), never on every
+ * reorder, so low-end phones stay responsive with many or large files.
+ * Each file is checked once when added: page count, a first-page thumbnail,
+ * and a plain reason if it is locked or unreadable.
+ */
 export default function PdfMerger() {
-  const [files, setFiles] = useState<File[]>([]);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [merging, setMerging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ file: File; pages: number } | null>(null);
+  const [downloaded, setDownloaded] = useState(false);
+  const inspected = useRef(new Set<string>());
 
+  useUnsavedChanges((entries.length > 0 && !result) || (!!result && !downloaded));
+
+  const addFiles = useCallback((files: File[]) => {
+    if (!files.length) return;
+    setEntries((prev) => [...prev, ...files.map(makeEntry)]);
+    setResult(null);
+    setError(null);
+  }, []);
+
+  // Start with files handed over from another page (e.g. the homepage drop area).
   useEffect(() => {
-    let isCancelled = false;
-    const generatePreview = async () => {
-      if (files.length === 0) {
-        setPreviewUrl(null);
-        return;
+    const handed = takeHandoff(HREF);
+    if (handed.length) addFiles(handed);
+  }, [addFiles]);
+
+  // Check each new file once, one at a time, so phones are not swamped.
+  useEffect(() => {
+    const pending = entries.filter((e) => !inspected.current.has(e.id));
+    if (!pending.length) return;
+    pending.forEach((e) => inspected.current.add(e.id));
+    (async () => {
+      for (const entry of pending) {
+        const info = await inspectPdf(entry.file);
+        let thumb: string | undefined;
+        if (!info.problem) {
+          try {
+            [thumb] = await renderPdfThumbnails(entry.file, 1, 88);
+          } catch {
+            thumb = undefined;
+          }
+        }
+        setEntries((prev) =>
+          prev.map((e) => (e.id === entry.id ? { ...e, pages: info.pages, problem: info.problem, thumb } : e)),
+        );
       }
-      setIsPreviewLoading(true);
-      try {
-        const mergedFile = await mergePdfs(files);
-        if (isCancelled) return;
-        const url = URL.createObjectURL(mergedFile);
-        setPreviewUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return url;
-        });
-      } catch (error) {
-        console.error("Preview generation failed:", error);
-        if (!isCancelled) toast("Could not merge these PDFs. One of the files may be corrupted or password-protected.");
-      } finally {
-        if (!isCancelled) setIsPreviewLoading(false);
-      }
-    };
+    })();
+  }, [entries]);
 
-    // Debounce so rapid add/reorder actions don't queue several full merges
-    const timer = setTimeout(generatePreview, 400);
+  const broken = entries.filter((e) => e.problem);
+  const checking = entries.some((e) => e.pages === null);
+  const totalPages = entries.reduce((n, e) => n + (e.pages ?? 0), 0);
+  const canMerge = entries.length >= 2 && !broken.length && !checking && !merging;
 
-    return () => {
-      isCancelled = true;
-      clearTimeout(timer);
-    };
-  }, [files]);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const newFiles = Array.from(e.target.files).filter(isPdfFile);
-      warnIfLargeFiles(newFiles);
-      setFiles((prev) => [...prev, ...newFiles]);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const newFiles = Array.from(e.dataTransfer.files).filter(isPdfFile);
-      warnIfLargeFiles(newFiles);
-      setFiles((prev) => [...prev, ...newFiles]);
-    }
-  };
-
-  const moveUp = (index: number) => {
-    if (index === 0) return;
-    const newFiles = [...files];
-    [newFiles[index - 1], newFiles[index]] = [newFiles[index], newFiles[index - 1]];
-    setFiles(newFiles);
-  };
-
-  const moveDown = (index: number) => {
-    if (index === files.length - 1) return;
-    const newFiles = [...files];
-    [newFiles[index + 1], newFiles[index]] = [newFiles[index], newFiles[index + 1]];
-    setFiles(newFiles);
-  };
-
-  const moveTo = (from: number, to: number) => {
-    setFiles((prev) => {
+  const reorder = (from: number, to: number) => {
+    setEntries((prev) => {
       const copy = [...prev];
       const [moved] = copy.splice(from, 1);
       copy.splice(to, 0, moved);
@@ -86,161 +97,169 @@ export default function PdfMerger() {
     });
   };
 
-  const removeFile = (index: number) => {
-    setFiles(files.filter((_, i) => i !== index));
+  const remove = (index: number) => {
+    setEntries((prev) => prev.filter((_, i) => i !== index));
+    setError(null);
   };
 
-  const handleReset = () => {
-    setFiles([]);
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
+  const merge = async () => {
+    if (!canMerge) return;
+    setMerging(true);
+    setError(null);
+    try {
+      const merged = await mergePdfs(entries.map((e) => e.file));
+      setResult({ file: merged, pages: totalPages });
+      setDownloaded(false);
+    } catch (err) {
+      console.error(err);
+      const msg = "These PDFs couldn’t be merged. One of them may be damaged. Try removing files one at a time to find it.";
+      setError(msg);
+      toast(msg);
+    } finally {
+      setMerging(false);
     }
   };
 
+  const startOver = () => {
+    setEntries([]);
+    setResult(null);
+    setError(null);
+    setDownloaded(false);
+  };
+
+  if (result) {
+    return (
+      <ResultCard
+        title="Your merged PDF is ready"
+        summary={`${entries.length} files combined into one PDF of ${result.pages} page${result.pages === 1 ? "" : "s"}.`}
+        primary={
+          <Button
+            size="lg"
+            onClick={() => {
+              downloadFile(result.file);
+              setDownloaded(true);
+            }}
+          >
+            <Download aria-hidden className="size-5" />
+            Download merged PDF
+            <span className="font-type text-sm font-bold text-white/80 tabular">
+              · {result.pages} {result.pages === 1 ? "page" : "pages"} · {formatBytes(result.file.size)}
+            </span>
+          </Button>
+        }
+        secondary={
+          <>
+            <Button variant="secondary" onClick={() => setResult(null)}>
+              Change order or files
+            </Button>
+            <ConfirmAction
+              label="Start over"
+              confirmLabel={`Clear ${entries.length} files`}
+              question={downloaded ? "Your files will be cleared from this page." : "You haven’t downloaded the merged PDF yet."}
+              onConfirm={startOver}
+            />
+          </>
+        }
+      >
+        <PdfPreview file={result.file} label="Merged PDF" maxPages={48} />
+      </ResultCard>
+    );
+  }
+
+  if (!entries.length) {
+    return (
+      <Folder tab="Merge" drawer="pdf">
+        <FileDrop
+          accept={["pdf"]}
+          multiple
+          onFiles={addFiles}
+          title="Drop the PDFs you want to merge"
+          hint="Add two or more. You can put them in order next."
+          buttonLabel="Choose PDFs"
+          largeFileMB={80}
+        />
+      </Folder>
+    );
+  }
+
+  const items: LedgerItem[] = entries.map((e) => ({
+    id: e.id,
+    name: e.file.name,
+    size: e.file.size,
+    thumb: e.thumb,
+    status:
+      e.pages === null
+        ? "Checking…"
+        : e.problem === "encrypted"
+          ? "Locked"
+          : e.problem
+            ? "Can’t open"
+            : `${e.pages} ${e.pages === 1 ? "page" : "pages"}`,
+    statusTone: e.problem ? "error" : "neutral",
+  }));
+
+  const disabledReason = merging
+    ? null
+    : entries.length < 2
+      ? "Add 1 more PDF to merge"
+      : broken.length
+        ? `Remove ${broken.length === 1 ? "the file" : `${broken.length} files`} that can’t be opened to merge`
+        : checking
+          ? "Checking files…"
+          : null;
+
   return (
-    <div className={`w-full mx-auto space-y-6 ${files.length > 0 ? "max-w-6xl" : "max-w-3xl"}`}>
-      {files.length === 0 && (
-        <div
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          className="w-full p-8 sm:p-12 border-3 border-dashed border-primary/30 rounded-3xl bg-white/30 backdrop-blur-sm hover:bg-white/50 transition-colors cursor-pointer flex flex-col items-center justify-center gap-4 group animate-fade-in-up"
-        >
-          <div className="p-4 bg-primary/10 rounded-full group-hover:scale-110 transition-transform">
-            <UploadCloud className="w-8 h-8 text-primary" />
+    <Folder
+      tab="Merge"
+      drawer="pdf"
+      tabAside={
+        <span className="font-type font-bold tabular">
+          {entries.length} {entries.length === 1 ? "file" : "files"}
+          {!checking && ` · ${totalPages} pages`}
+        </span>
+      }
+    >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">
+        <div className="min-w-0 space-y-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-lg font-extrabold text-ink [font-stretch:110%]">Merge order</h2>
+            <p className="text-sm text-ink-3">Top file comes first.</p>
           </div>
-          <div className="text-center">
-            <h3 className="text-lg font-bold text-foreground">Click or drag PDFs here</h3>
-            <p className="text-sm text-secondary-foreground mt-1">Select multiple PDF files to combine them</p>
-          </div>
-          <input
-            type="file"
-            accept=".pdf,application/pdf"
-            multiple
-            className="hidden"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-          />
+          <FileLedger items={items} numbered onReorder={reorder} onRemove={remove} caption="PDFs to merge, in order" />
+
+          {broken.map((e) => (
+            <InlineAlert key={e.id} title={`“${e.file.name}” can’t be merged`}>
+              {e.problem === "encrypted"
+                ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then add that copy."
+                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again."}
+            </InlineAlert>
+          ))}
+
+          <FileDrop accept={["pdf"]} multiple compact onFiles={addFiles} title="Add more PDFs" buttonLabel="Add PDFs" largeFileMB={80} />
         </div>
-      )}
 
-      {files.length > 0 && (
-        <div className="bg-white/50 backdrop-blur-xl border border-white/50 rounded-3xl p-4 sm:p-8 shadow-xl flex flex-col lg:flex-row gap-8 items-start animate-fade-in-up">
-          
-          <div className="w-full lg:w-[40%] flex flex-col">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-lg text-foreground">Selected Files ({files.length})</h3>
-              <button 
-                onClick={() => fileInputRef.current?.click()}
-                className="text-xs font-semibold text-primary hover:text-primary/80 px-3 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors shrink-0"
-              >
-                + Add More
-              </button>
-            </div>
-            
-            <ul className="space-y-2 mb-6 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
-              {files.map((file, idx) => (
-                <li
-                  key={`${file.name}-${idx}`}
-                  draggable
-                  onDragStart={() => setDraggedIndex(idx)}
-                  onDragEnd={() => setDraggedIndex(null)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (draggedIndex !== null && draggedIndex !== idx) {
-                      moveTo(draggedIndex, idx);
-                      setDraggedIndex(idx);
-                    }
-                  }}
-                  className={`flex items-center justify-between p-3 bg-white rounded-xl border border-gray-100 shadow-sm group cursor-grab active:cursor-grabbing ${draggedIndex === idx ? "opacity-50 ring-2 ring-primary" : ""}`}
-                >
-                  <div className="flex items-center gap-3 truncate pr-4">
-                    <GripVertical className="w-4 h-4 text-gray-300 shrink-0" />
-                    <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
-                      {idx + 1}
-                    </div>
-                    <FileText className="w-4 h-4 text-secondary-foreground shrink-0" />
-                    <span className="text-sm font-medium truncate text-gray-700">{file.name}</span>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button onClick={() => moveUp(idx)} disabled={idx === 0} aria-label={`Move ${file.name} up`} className="p-1.5 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-md disabled:opacity-30">
-                      <ArrowUp className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => moveDown(idx)} disabled={idx === files.length - 1} aria-label={`Move ${file.name} down`} className="p-1.5 text-gray-400 hover:text-primary hover:bg-primary/5 rounded-md disabled:opacity-30">
-                      <ArrowDown className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => removeFile(idx)} aria-label={`Remove ${file.name}`} className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-md ml-1">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-auto space-y-3">
-              <input
-                type="file"
-                accept=".pdf,application/pdf"
-                multiple
-                className="hidden"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-              />
-              
-              <a
-                href={files.length >= 2 && !isPreviewLoading && previewUrl ? previewUrl : undefined}
-                onClick={(e) => {
-                  if (files.length < 2 || isPreviewLoading || !previewUrl) e.preventDefault();
-                }}
-                download={files.length >= 2 && !isPreviewLoading ? "merged_document.pdf" : undefined}
-                className={`w-full py-4 rounded-xl font-bold text-white shadow-lg transition-all flex items-center justify-center gap-2 ${
-                  files.length < 2 || isPreviewLoading 
-                    ? "bg-gray-400 cursor-not-allowed opacity-50" 
-                    : "bg-primary hover:bg-primary/90 hover:-translate-y-0.5"
-                }`}
-              >
-                {isPreviewLoading ? (
-                  <><RefreshCcw className="w-5 h-5 animate-spin" /> Generating Preview...</>
-                ) : files.length < 2 ? (
-                  `Add 1 more PDF to Merge`
-                ) : (
-                  <><Download className="w-5 h-5" /> Download Merged PDF</>
-                )}
-              </a>
-
-              <button
-                onClick={handleReset}
-                className="w-full py-3 rounded-xl font-bold text-secondary-foreground bg-white hover:bg-gray-50 border border-gray-200 transition-all text-sm"
-              >
-                Start Over
-              </button>
-            </div>
+        <div className="flex flex-col gap-3 lg:border-l lg:border-rule lg:pl-8">
+          {error && <InlineAlert>{error}</InlineAlert>}
+          <Button size="lg" onClick={merge} disabled={!canMerge} aria-describedby="merge-status" className="w-full">
+            {merging ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Layers aria-hidden className="size-5" />}
+            {merging ? "Merging…" : "Merge PDFs"}
+          </Button>
+          <p id="merge-status" role="status" className="text-sm text-ink-3">
+            {merging
+              ? `Combining ${entries.length} files on this device…`
+              : (disabledReason ?? `Makes one PDF of ${totalPages} pages, in the order shown.`)}
+          </p>
+          <div className="mt-auto pt-2">
+            <ConfirmAction
+              label="Start over"
+              confirmLabel={`Clear ${entries.length} ${entries.length === 1 ? "file" : "files"}`}
+              question="All files will be removed from this page."
+              onConfirm={startOver}
+              size="sm"
+            />
           </div>
-
-          <div className="w-full lg:w-[60%] flex flex-col items-center">
-            <h3 className="font-bold text-lg text-foreground mb-4 w-full text-left">Live Preview</h3>
-            <div className="w-full h-[60vh] lg:h-[75vh] rounded-2xl overflow-hidden border border-gray-200 shadow-inner bg-gray-100 relative group flex items-center justify-center">
-              {isPreviewLoading && (
-                <div className="absolute inset-0 bg-white/50 backdrop-blur-sm flex flex-col items-center justify-center z-10 transition-opacity">
-                  <RefreshCcw className="w-8 h-8 animate-spin text-primary mb-2" />
-                  <p className="text-sm font-semibold text-secondary-foreground">Updating Layout...</p>
-                </div>
-              )}
-              {previewUrl ? (
-                <iframe 
-                  src={`${previewUrl}#view=FitH&toolbar=0&navpanes=0`} 
-                  className="w-full h-full" 
-                  title="Live PDF Preview"
-                />
-              ) : (
-                <p className="text-secondary-foreground">Add files to see preview</p>
-              )}
-            </div>
-          </div>
-
         </div>
-      )}
-    </div>
+      </div>
+    </Folder>
   );
 }

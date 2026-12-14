@@ -1,364 +1,316 @@
 "use client";
 
+import React, { useEffect, useState } from "react";
+import { Download, FileText, Loader2, Pencil } from "lucide-react";
+import FileDrop from "@/components/ui/FileDrop";
+import FileLedger, { type LedgerItem } from "@/components/ui/FileLedger";
+import { Folder } from "@/components/ui/Folder";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Advanced, NumberSlider, Segmented } from "@/components/ui/Controls";
+import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
+import ResultCard from "@/components/ui/ResultCard";
+import PdfPreview from "@/components/ui/PdfPreview";
+import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { toast } from "@/components/Toaster";
-import React, { useState, useCallback } from "react";
-import { Upload, Download, Trash2, GripVertical, Settings } from "lucide-react";
+import { formatBytes } from "@/utils/files";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { takeHandoff } from "@/lib/handoff";
+import type { ImageToPdfPreset } from "@/lib/presets";
 import {
   prepareImagesForPDF,
   createPDFFromImages,
   createGridPDF,
-  downloadPDF,
   type ImageForPDF,
-  type PDFOptions,
+  type PageSize,
+  type PageOrientation,
 } from "@/utils/pdfProcessor";
-import clsx from "clsx";
 
 interface PdfConverterProps {
   onCancel?: () => void;
+  preset?: ImageToPdfPreset;
 }
 
 type LayoutMode = "single" | "grid";
+type Page = ImageForPDF & { id: string };
 
-const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel }) => {
-  const [images, setImages] = useState<ImageForPDF[]>([]);
+let nextId = 1;
+
+const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
+  const [pages, setPages] = useState<Page[]>([]);
+  const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [isDraggingOver, setIsDraggingOver] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<File | null>(null);
 
-  // PDF Options
-  const [pageSize, setPageSize] = useState<"a4" | "letter" | "a3" | "a5">("a4");
-  const [orientation, setOrientation] = useState<"portrait" | "landscape">(
-    "portrait"
-  );
+  const [pageSize, setPageSize] = useState<PageSize>(preset?.pageSize ?? "a4");
+  const [orientation, setOrientation] = useState<PageOrientation>(preset?.orientation ?? "portrait");
   const [margin, setMargin] = useState(10);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("single");
   const [imagesPerRow, setImagesPerRow] = useState(2);
 
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDraggingOver(true);
-  };
+  useUnsavedChanges(pages.length > 0);
 
-  const handleDragLeave = () => {
-    setIsDraggingOver(false);
-  };
-
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDraggingOver(false);
-    const files = Array.from(e.dataTransfer.files).filter((file) =>
-      file.type.startsWith("image/")
-    );
-    await handleImageSelect(files);
-  };
-
-  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    handleImageSelect(files);
-  };
-
-  const handleImageSelect = async (files: File[]) => {
-    try {
-      setIsProcessing(true);
-      const newImages = await prepareImagesForPDF(files);
-      setImages((prev) => [...prev, ...newImages]);
-    } catch (error) {
-      console.error("Error preparing images:", error);
-      toast("Could not read one of the selected images.");
-    } finally {
-      setIsProcessing(false);
+  const addImages = async (files: File[]) => {
+    setError(null);
+    setImporting({ done: 0, total: files.length });
+    const failed: string[] = [];
+    // One at a time, so progress is real and one bad file doesn't stop the rest.
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const [prepared] = await prepareImagesForPDF([files[i]]);
+        setPages((prev) => [...prev, { ...prepared, id: `p${nextId++}` }]);
+      } catch {
+        failed.push(files[i].name);
+      }
+      setImporting({ done: i + 1, total: files.length });
+    }
+    setImporting(null);
+    if (failed.length) {
+      const msg = `We couldn’t read ${failed.length === 1 ? `“${failed[0]}”` : `${failed.length} images`}. ${
+        failed.length === 1 ? "It may be damaged" : "They may be damaged"
+      } or in a format this browser can’t open.`;
+      setError(msg);
+      toast(msg, "error");
     }
   };
 
-  const removeImage = (index: number) => {
-    setImages((prev) => prev.filter((_, i) => i !== index));
-  };
+  useEffect(() => {
+    const waiting = takeHandoff("/pdf-converter");
+    if (waiting.length) addImages(waiting);
+  }, []);
 
-  const moveImage = (fromIndex: number, toIndex: number) => {
-    const newImages = [...images];
-    const [movedImage] = newImages.splice(fromIndex, 1);
-    newImages.splice(toIndex, 0, movedImage);
-    setImages(newImages);
-  };
+  const resultUrl = useObjectUrl(result);
 
-  const handleDragStart = (index: number) => {
-    setDraggedIndex(index);
-  };
-
-  const handleDragOverItem = (index: number) => {
-    if (draggedIndex !== null && draggedIndex !== index) {
-      moveImage(draggedIndex, index);
-      setDraggedIndex(index);
-    }
-  };
+  const move = (from: number, to: number) =>
+    setPages((prev) => {
+      const copy = [...prev];
+      const [m] = copy.splice(from, 1);
+      copy.splice(to, 0, m);
+      return copy;
+    });
 
   const handleGeneratePDF = async () => {
-    if (images.length === 0) return;
-
+    if (!pages.length) return;
+    setIsProcessing(true);
+    setError(null);
     try {
-      setIsProcessing(true);
-
-      const options: PDFOptions = {
-        pageSize,
-        orientation,
-        margin,
-      };
-
-      let pdf;
-      if (layoutMode === "grid") {
-        pdf = await createGridPDF(images, options, imagesPerRow);
-      } else {
-        pdf = await createPDFFromImages(images, options);
-      }
-
-      downloadPDF(pdf, "converted-images.pdf");
-    } catch (error) {
-      console.error("Error generating PDF:", error);
-      toast("Failed to generate the PDF. Please try again.");
+      const options = { pageSize, orientation, margin };
+      const pdf = layoutMode === "grid" ? await createGridPDF(pages, options, imagesPerRow) : await createPDFFromImages(pages, options);
+      const blob = pdf.output("blob");
+      const name = pages.length === 1 ? `${pages[0].file.name.replace(/\.[^/.]+$/, "") || "image"}.pdf` : "images.pdf";
+      setResult(new File([blob], name, { type: "application/pdf" }));
+    } catch (err) {
+      console.error(err);
+      const msg = "We couldn’t create the PDF. Try fewer or smaller images; very large photos can run out of memory on phones.";
+      setError(msg);
+      toast(msg, "error");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const clearAll = () => {
-    setImages([]);
+  const startOver = () => {
+    setPages([]);
+    setResult(null);
+    setError(null);
   };
 
-  return (
-    <div className="w-full max-w-6xl mx-auto space-y-6">
-      {/* Upload Zone */}
-      <div className="space-y-4">
-        <h2 className="text-2xl font-bold text-foreground">
-          Image to PDF Converter
-        </h2>
-        <p className="text-secondary-foreground">
-          Upload multiple images and convert them to a single PDF file
-        </p>
+  const items: LedgerItem[] = pages.map((p) => ({
+    id: p.id,
+    name: p.file.name,
+    size: p.file.size,
+    thumb: p.dataUrl,
+    status: (
+      <span className="font-type text-sm">
+        {p.width} × {p.height}
+      </span>
+    ),
+  }));
 
-        <div
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-          className={clsx(
-            "relative border-2 border-dashed rounded-lg p-12 text-center transition-colors cursor-pointer",
-            isDraggingOver
-              ? "border-primary/60 bg-primary/5"
-              : "border-primary/20 hover:border-primary/40",
-            images.length > 0 && "border-primary/20"
-          )}
+  const beforeTotal = pages.reduce((a, p) => a + p.file.size, 0);
+  const sizeLabel = pageSize === "letter" ? "Letter" : pageSize.toUpperCase();
+
+  if (result) {
+    return (
+      <Folder tab="Images to PDF" drawer="pdf">
+        <ResultCard
+          bare
+          title="Your PDF is ready"
+          summary={`${pages.length} image${pages.length === 1 ? "" : "s"} on ${sizeLabel} ${orientation} pages.`}
+          before={beforeTotal}
+          after={result.size}
+          primary={
+            resultUrl ? (
+              <ButtonLink href={resultUrl} download={result.name} size="lg">
+                <Download aria-hidden className="size-5" />
+                Download PDF · {formatBytes(result.size)}
+              </ButtonLink>
+            ) : (
+              <Button size="lg" disabled>
+                Preparing download…
+              </Button>
+            )
+          }
+          secondary={
+            <>
+              <Button variant="secondary" onClick={() => setResult(null)}>
+                <Pencil aria-hidden className="size-4" />
+                Change pages or layout
+              </Button>
+              <ConfirmAction
+                label="Start over"
+                confirmLabel="Discard images"
+                question="Your images and PDF will be cleared."
+                onConfirm={startOver}
+              />
+            </>
+          }
         >
-          <input
-            type="file"
-            multiple
-            accept="image/*"
-            onChange={handleFileInput}
-            disabled={isProcessing}
-            className="absolute inset-0 opacity-0 cursor-pointer"
-          />
+          <PdfPreview file={result} label="Check the pages" />
+        </ResultCard>
+      </Folder>
+    );
+  }
 
-          <div className="space-y-3">
-            <Upload className="w-12 h-12 mx-auto text-primary/60" />
+  return (
+    <Folder
+      tab="Images to PDF"
+      drawer="pdf"
+      tabAside={
+        pages.length > 0 ? (
+          <span className="font-type font-bold tabular">
+            {pages.length} image{pages.length === 1 ? "" : "s"}
+          </span>
+        ) : undefined
+      }
+    >
+      {pages.length === 0 && !importing ? (
+        <FileDrop
+          accept={["image"]}
+          multiple
+          onFiles={addImages}
+          hint="JPG, PNG, WebP or iPhone photos. Each image becomes a page."
+          buttonLabel="Choose images"
+          allowPaste
+        />
+      ) : (
+        <div className="space-y-6">
+          {pages.length > 0 && (
             <div>
-              <p className="text-lg font-semibold text-foreground">
-                Drag & drop images here
-              </p>
-              <p className="text-sm text-secondary-foreground mt-1">
-                or click to browse from your computer
+              <p className="mb-2 text-sm text-ink-3">Pages are in this order. Use the arrows to move a page.</p>
+              <FileLedger
+                items={items}
+                numbered
+                onReorder={isProcessing ? undefined : move}
+                onRemove={isProcessing ? undefined : (i) => setPages((prev) => prev.filter((_, j) => j !== i))}
+                caption="Pages, in order"
+              />
+            </div>
+          )}
+
+          {importing ? (
+            <div role="status" className="space-y-2">
+              <progress value={importing.done} max={importing.total} aria-label="Adding images" />
+              <p className="text-sm text-ink-2">
+                Adding <span className="font-type font-bold tabular">{importing.done}</span> of{" "}
+                <span className="font-type font-bold tabular">{importing.total}</span>…
               </p>
             </div>
-            <p className="text-xs text-secondary-foreground/60">
-              Supports JPG, PNG, WebP, GIF and other image formats
-            </p>
+          ) : (
+            <FileDrop
+              accept={["image"]}
+              multiple
+              compact
+              onFiles={addImages}
+              title="Add more images"
+              hint="New pages go at the end"
+              buttonLabel="Add images"
+              disabled={isProcessing}
+            />
+          )}
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Segmented<PageSize>
+              label="Page size"
+              value={pageSize}
+              onChange={setPageSize}
+              columns={4}
+              options={[
+                { value: "a4", label: "A4", description: "Most countries" },
+                { value: "letter", label: "Letter", description: "US and Canada" },
+                { value: "a3", label: "A3", description: "Twice A4" },
+                { value: "a5", label: "A5", description: "Half A4" },
+              ]}
+            />
+            <Segmented<PageOrientation>
+              label="Orientation"
+              value={orientation}
+              onChange={setOrientation}
+              columns={2}
+              options={[
+                { value: "portrait", label: "Portrait", description: "Tall pages" },
+                { value: "landscape", label: "Landscape", description: "Wide pages" },
+              ]}
+            />
+          </div>
+
+          <Advanced label="Layout and margins">
+            <Segmented<LayoutMode>
+              label="Layout"
+              value={layoutMode}
+              onChange={setLayoutMode}
+              columns={2}
+              options={[
+                { value: "single", label: "One per page", description: "Each image fills a page" },
+                { value: "grid", label: "Several per page", description: "Images in a grid" },
+              ]}
+            />
+            {layoutMode === "grid" && (
+              <NumberSlider
+                label="Images per row"
+                value={imagesPerRow}
+                onChange={setImagesPerRow}
+                min={2}
+                max={5}
+                presets={[2, 3, 4]}
+              />
+            )}
+            <NumberSlider
+              label="Margin"
+              value={margin}
+              onChange={setMargin}
+              min={0}
+              max={40}
+              unit="mm"
+              presets={[0, 10, 20]}
+              help="White space around each page’s edge. 10 mm suits printing; 0 fills the page."
+            />
+          </Advanced>
+
+          {error && <InlineAlert title="Something went wrong">{error}</InlineAlert>}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Button size="lg" onClick={handleGeneratePDF} disabled={isProcessing || !!importing || !pages.length}>
+              {isProcessing ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <FileText aria-hidden className="size-5" />}
+              {isProcessing ? "Creating PDF…" : `Create PDF from ${pages.length} image${pages.length === 1 ? "" : "s"}`}
+            </Button>
+            <div className="flex items-center gap-2 sm:ml-auto">
+              {onCancel && (
+                <Button variant="quiet" onClick={onCancel} disabled={isProcessing}>
+                  Cancel
+                </Button>
+              )}
+              <ConfirmAction
+                label="Clear all"
+                confirmLabel={`Remove ${pages.length} image${pages.length === 1 ? "" : "s"}`}
+                question="Your list of images will be cleared."
+                onConfirm={startOver}
+              />
+            </div>
           </div>
         </div>
-      </div>
-
-      {images.length > 0 && (
-        <>
-          {/* Settings Panel */}
-          <div className="border border-primary/20 rounded-lg p-6 space-y-6 bg-primary/3">
-            <div className="flex items-center gap-2 text-lg font-semibold text-foreground">
-              <Settings className="w-5 h-5" />
-              PDF Settings
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Page Size */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">
-                  Page Size
-                </label>
-                <select
-                  value={pageSize}
-                  onChange={(e) =>
-                    setPageSize(
-                      e.target.value as "a4" | "letter" | "a3" | "a5"
-                    )
-                  }
-                  className="w-full px-3 py-2 rounded-md border border-primary/20 bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                >
-                  <option value="a4">A4 (210×297mm)</option>
-                  <option value="letter">Letter (8.5×11")</option>
-                  <option value="a3">A3 (297×420mm)</option>
-                  <option value="a5">A5 (148×210mm)</option>
-                </select>
-              </div>
-
-              {/* Orientation */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">
-                  Orientation
-                </label>
-                <select
-                  value={orientation}
-                  onChange={(e) =>
-                    setOrientation(e.target.value as "portrait" | "landscape")
-                  }
-                  className="w-full px-3 py-2 rounded-md border border-primary/20 bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                >
-                  <option value="portrait">Portrait</option>
-                  <option value="landscape">Landscape</option>
-                </select>
-              </div>
-
-              {/* Layout Mode */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">
-                  Layout
-                </label>
-                <select
-                  value={layoutMode}
-                  onChange={(e) => setLayoutMode(e.target.value as LayoutMode)}
-                  className="w-full px-3 py-2 rounded-md border border-primary/20 bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                >
-                  <option value="single">One image per page</option>
-                  <option value="grid">Grid layout</option>
-                </select>
-              </div>
-
-              {/* Images Per Row (Grid Mode) */}
-              {layoutMode === "grid" && (
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-foreground">
-                    Images Per Row
-                  </label>
-                  <select
-                    value={imagesPerRow}
-                    onChange={(e) => setImagesPerRow(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-md border border-primary/20 bg-background text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  >
-                    <option value={1}>1</option>
-                    <option value={2}>2</option>
-                    <option value={3}>3</option>
-                    <option value={4}>4</option>
-                  </select>
-                </div>
-              )}
-
-              {/* Margin */}
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">
-                  Margin (mm): {margin}
-                </label>
-                <input
-                  type="range"
-                  min="0"
-                  max="30"
-                  value={margin}
-                  onChange={(e) => setMargin(Number(e.target.value))}
-                  className="w-full"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Image Preview and Management */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-foreground">
-                Selected Images ({images.length})
-              </h3>
-              <button
-                onClick={clearAll}
-                className="text-sm text-secondary-foreground hover:text-destructive transition-colors"
-              >
-                Clear all
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {images.map((image, index) => (
-                <div
-                  key={index}
-                  draggable
-                  onDragStart={() => handleDragStart(index)}
-                  onDragOver={() => handleDragOverItem(index)}
-                  onDragEnd={() => setDraggedIndex(null)}
-                  className={clsx(
-                    "relative group rounded-lg overflow-hidden border-2 transition-all cursor-move",
-                    draggedIndex === index
-                      ? "border-primary/60 opacity-60"
-                      : "border-primary/20 hover:border-primary/60"
-                  )}
-                >
-                  {/* Image Thumbnail */}
-                  <img
-                    src={image.dataUrl}
-                    alt={`Preview ${index + 1}`}
-                    className="w-full h-full object-cover aspect-square"
-                  />
-
-                  {/* Index Badge */}
-                  <div className="absolute top-1 left-1 bg-primary text-primary-foreground text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center">
-                    {index + 1}
-                  </div>
-
-                  {/* Drag Handle */}
-                  <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <GripVertical className="w-4 h-4 text-white bg-black/40 rounded p-0.5" />
-                  </div>
-
-                  {/* Remove Button */}
-                  <button
-                    onClick={() => removeImage(index)}
-                    className="absolute bottom-0 left-0 right-0 bg-destructive/80 hover:bg-destructive text-destructive-foreground py-1 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1 text-xs font-medium"
-                  >
-                    <Trash2 className="w-3 h-3" /> Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex gap-3 pt-4">
-            <button
-              onClick={handleGeneratePDF}
-              disabled={isProcessing || images.length === 0}
-              className={clsx(
-                "flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-lg font-semibold transition-colors",
-                isProcessing || images.length === 0
-                  ? "bg-primary/40 text-foreground/60 cursor-not-allowed"
-                  : "bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
-              )}
-            >
-              <Download className="w-5 h-5" />
-              {isProcessing ? "Creating PDF..." : "Create & Download PDF"}
-            </button>
-
-            {onCancel && (
-              <button
-                onClick={onCancel}
-                disabled={isProcessing}
-                className="px-6 py-3 rounded-lg font-semibold border border-primary/20 hover:border-primary/60 text-foreground transition-colors disabled:opacity-50"
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-        </>
       )}
-    </div>
+    </Folder>
   );
 };
 

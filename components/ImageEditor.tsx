@@ -1,671 +1,638 @@
 "use client";
 
+import React, { useCallback, useId, useMemo, useState } from "react";
+import Cropper, { type Area } from "react-easy-crop";
+import { Loader2, Lock, LockOpen, X } from "lucide-react";
 import { toast } from "@/components/Toaster";
-import React, { useState, useCallback, useEffect } from "react";
-import Cropper from "react-easy-crop";
-import { Settings, Check, X, RefreshCcw } from "lucide-react";
+import { cn } from "@/lib/cn";
 import { getCroppedImg, compressImage } from "@/utils/imageProcessor";
+import { formatBytes } from "@/utils/files";
+import { Button } from "@/components/ui/Button";
+import { Advanced, Help, NumberSlider, Segmented } from "@/components/ui/Controls";
+import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
+import type { ImageEditorPreset } from "@/lib/presets";
+
+/* ------------------------------------------------------------------ */
+/* Settings model (lifted to ImageEditorTool so "Adjust settings"      */
+/* on the result returns here with everything kept)                    */
+/* ------------------------------------------------------------------ */
+
+export type EditorMode = "compress" | "resize" | "crop";
+export type FitMode = "crop" | "fit" | "stretch";
+export type OutputFormat = "image/jpeg" | "image/png" | "image/webp";
+
+export interface EditorSettings {
+  mode: EditorMode;
+  /** Size limit in KB. Always used in "compress" mode; elsewhere only when limitSize is on. */
+  targetKB: number;
+  limitSize: boolean;
+  /** Starting quality, 10–100. */
+  quality: number;
+  format: OutputFormat;
+  /** Exact output size; 0 means "keep the current size". */
+  width: number;
+  height: number;
+  lockAspect: boolean;
+  fit: FitMode;
+  ratioKey: string;
+  /** Used when ratioKey is "custom" (from a preset). */
+  customAspect?: number;
+  crop: { x: number; y: number };
+  zoom: number;
+  croppedAreaPixels: Area | null;
+}
+
+export interface ImageSource {
+  url: string;
+  width: number;
+  height: number;
+}
+
+export const RATIOS: { key: string; label: string; value?: number }[] = [
+  { key: "original", label: "Original" },
+  { key: "1:1", label: "Square 1:1", value: 1 },
+  { key: "4:5", label: "Portrait 4:5", value: 4 / 5 },
+  { key: "3:4", label: "Portrait 3:4", value: 3 / 4 },
+  { key: "9:16", label: "Story 9:16", value: 9 / 16 },
+  { key: "16:9", label: "Wide 16:9", value: 16 / 9 },
+  { key: "4:3", label: "Photo 4:3", value: 4 / 3 },
+  { key: "3:2", label: "Photo 3:2", value: 3 / 2 },
+  { key: "1.91:1", label: "Link preview 1.91:1", value: 1200 / 630 },
+];
+
+const SIZE_PRESETS = [
+  { label: "Passport", w: 600, h: 600 },
+  { label: "Instagram", w: 1080, h: 1080 },
+  { label: "Full HD", w: 1920, h: 1080 },
+];
+
+const TARGET_PRESETS = [50, 100, 200, 500, 1024];
+
+/** Initial settings for a newly chosen image. A preset only sets starting values. */
+export function initialSettings(preset: ImageEditorPreset | undefined, file: File, source: ImageSource): EditorSettings {
+  const p = preset ?? {};
+  const mode: EditorMode =
+    p.mode ?? (p.targetKB ? "compress" : p.width || p.height ? "resize" : p.aspect ? "crop" : "compress");
+
+  let format: OutputFormat = "image/jpeg";
+  if (p.format) format = p.format;
+  else if (file.type === "image/webp") format = "image/webp";
+  else if (file.type === "image/png" && mode !== "compress") format = "image/png";
+
+  const srcAspect = source.width / source.height;
+  let width = p.width ?? 0;
+  let height = p.height ?? 0;
+  if (width && !height) height = Math.round(width / srcAspect);
+  if (height && !width) width = Math.round(height * srcAspect);
+
+  let ratioKey = "original";
+  let customAspect: number | undefined;
+  if (p.aspect) {
+    const match = RATIOS.find((r) => r.value && Math.abs(r.value - p.aspect!) < 0.01);
+    if (match) ratioKey = match.key;
+    else {
+      ratioKey = "custom";
+      customAspect = p.aspect;
+    }
+  }
+
+  return {
+    mode,
+    targetKB: p.targetKB ?? 200,
+    limitSize: !!p.targetKB,
+    quality: 80,
+    format,
+    width,
+    height,
+    lockAspect: !(p.width && p.height),
+    fit: "crop",
+    ratioKey,
+    customAspect,
+    crop: { x: 0, y: 0 },
+    zoom: 1,
+    croppedAreaPixels: null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Derived state                                                       */
+/* ------------------------------------------------------------------ */
+
+const near = (a: number, b: number) => Math.abs(a - b) < 0.005 * Math.max(a, b, 1);
+
+export function deriveEditor(s: EditorSettings, src: ImageSource) {
+  const originalAspect = src.width / src.height;
+  const ratio = RATIOS.find((r) => r.key === s.ratioKey);
+  const chosenAspect = s.ratioKey === "custom" && s.customAspect ? s.customAspect : ratio?.value ?? originalAspect;
+
+  const wantsResize = s.width > 0 && s.height > 0;
+  const resizeAspect = wantsResize ? s.width / s.height : chosenAspect;
+  // "Crop to shape" with an exact size: the crop frame takes the size's shape.
+  const shapeFromResize = wantsResize && s.fit === "crop" && !near(resizeAspect, chosenAspect);
+  const cropAspect = shapeFromResize ? resizeAspect : chosenAspect;
+  const cropActive = !near(cropAspect, originalAspect) || s.zoom > 1.01;
+
+  const area = cropActive && s.croppedAreaPixels ? s.croppedAreaPixels : null;
+  const baseW = area ? Math.round(area.width) : cropActive ? Math.round(Math.min(src.width, src.height * cropAspect)) : src.width;
+  const baseH = area ? Math.round(area.height) : cropActive ? Math.round(Math.min(src.height, src.width / cropAspect)) : src.height;
+
+  const resizeActive = wantsResize && (s.width !== baseW || s.height !== baseH);
+  const ratioMismatch = wantsResize && !near(s.width / s.height, baseW / baseH) && !shapeFromResize;
+  const useLimit = s.mode === "compress" || s.limitSize;
+
+  return {
+    originalAspect,
+    chosenAspect,
+    cropAspect,
+    cropActive,
+    shapeFromResize,
+    baseW,
+    baseH,
+    resizeActive,
+    ratioMismatch,
+    useLimit,
+    outW: resizeActive ? s.width : baseW,
+    outH: resizeActive ? s.height : baseH,
+  };
+}
+
+export function formatName(type: string) {
+  return type === "image/png" ? "PNG" : type === "image/webp" ? "WebP" : "JPG";
+}
+
+/* ------------------------------------------------------------------ */
+/* Processing pipeline (composes the existing imageProcessor helpers)  */
+/* ------------------------------------------------------------------ */
+
+async function fileUrl<T>(file: File, fn: (url: string) => Promise<T>): Promise<T> {
+  const url = URL.createObjectURL(file);
+  try {
+    return await fn(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function centeredCrop(w: number, h: number, aspect: number): Area {
+  const cw = Math.min(w, h * aspect);
+  const ch = Math.min(h, w / aspect);
+  return { x: (w - cw) / 2, y: (h - ch) / 2, width: cw, height: ch };
+}
+
+export async function renderImage(file: File, src: ImageSource, s: EditorSettings): Promise<File> {
+  const d = deriveEditor(s, src);
+  const fmt = s.format;
+  const fail = () => {
+    throw new Error("This browser couldn’t draw the image.");
+  };
+  let working: File = file;
+
+  if (d.cropActive) {
+    const area = s.croppedAreaPixels ?? centeredCrop(src.width, src.height, d.cropAspect);
+    const scaleNow = d.resizeActive && (!d.ratioMismatch || s.fit === "stretch");
+    working =
+      (await getCroppedImg(src.url, area, fmt, "cut", undefined, scaleNow ? s.width : undefined, scaleNow ? s.height : undefined)) ??
+      fail();
+    if (scaleNow) return finish(working);
+  }
+
+  if (d.resizeActive) {
+    if (d.ratioMismatch && s.fit === "fit") {
+      // Pad to the target shape (white for JPG, transparent otherwise), then scale.
+      const padded =
+        (await fileUrl(working, (u) => getCroppedImg(u, null, fmt === "image/jpeg" ? "image/jpeg" : "image/png", "fill", s.width / s.height))) ??
+        fail();
+      const dims = await fileUrl(padded, (u) => measure(u));
+      working =
+        (await fileUrl(padded, (u) =>
+          getCroppedImg(u, { x: 0, y: 0, width: dims.w, height: dims.h }, fmt, "cut", undefined, s.width, s.height),
+        )) ?? fail();
+    } else if (d.ratioMismatch && s.fit === "crop") {
+      const dims = await fileUrl(working, (u) => measure(u));
+      const area = centeredCrop(dims.w, dims.h, s.width / s.height);
+      working = (await fileUrl(working, (u) => getCroppedImg(u, area, fmt, "cut", undefined, s.width, s.height))) ?? fail();
+    } else {
+      const dims = await fileUrl(working, (u) => measure(u));
+      working =
+        (await fileUrl(working, (u) =>
+          getCroppedImg(u, { x: 0, y: 0, width: dims.w, height: dims.h }, fmt, "cut", undefined, s.width, s.height),
+        )) ?? fail();
+    }
+  }
+
+  return finish(working);
+
+  async function finish(f: File) {
+    // No limit: a generous ceiling so only the quality setting applies.
+    const maxMB = d.useLimit ? s.targetKB / 1024 : 100;
+    return compressImage(f, s.quality, fmt, maxMB);
+  }
+}
+
+function measure(url: string): Promise<{ w: number; h: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => reject(new Error("Couldn’t read the image size."));
+    img.src = url;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Adjust step UI                                                      */
+/* ------------------------------------------------------------------ */
 
 interface ImageEditorProps {
   file: File;
-  onProcess: (original: File, processed: File) => void;
-  onCancel: () => void;
+  source: ImageSource;
+  settings: EditorSettings;
+  onChange: (patch: Partial<EditorSettings>) => void;
+  onProcess: (processed: File) => void;
+  onStartOver: () => void;
 }
 
-const EDITOR_TOUR_KEY = "image-tool:editor-tour-seen";
+const formatTarget = (kb: number) => (kb >= 1024 && kb % 1024 === 0 ? `${kb / 1024} MB` : `${kb} KB`);
 
-const EDITOR_TOUR_STEPS = [
-  {
-    id: "overview",
-    title: "Welcome to Editor",
-    description:
-      "This panel lets you crop the image, reduce image size, control quality, and export in your preferred format.",
-  },
-  {
-    id: "aspect",
-    title: "Crop Aspect Ratio",
-    description:
-      "Choose a preset ratio like 1:1, 16:9, or keep Original to frame the image exactly how you want.",
-  },
-  {
-    id: "zoom",
-    title: "Zoom Control",
-    description:
-      "Use zoom to refine the crop. Increase zoom for tight framing, decrease for wider context.",
-  },
-  {
-    id: "size",
-    title: "Image Size Reducer",
-    description:
-      "Target Max Size is your file-size reducer. Lower values produce smaller files for sharing/upload limits.",
-  },
-  {
-    id: "quality",
-    title: "Quality Target",
-    description:
-      "Balance clarity vs compression. Higher quality keeps detail, lower quality reduces file size more.",
-  },
-  {
-    id: "format",
-    title: "Output Format",
-    description:
-      "Pick JPEG for photos, PNG for transparency, or WEBP for modern efficient compression.",
-  },
-  {
-    id: "actions",
-    title: "Apply and Save",
-    description:
-      "When ready, click Apply & Save to generate the optimized image. Use Cancel to start over.",
-  },
-] as const;
-
-export default function ImageEditor({
-  file,
-  onProcess,
-  onCancel,
-}: ImageEditorProps) {
-  const [imageSrc, setImageSrc] = useState<string | null>(null);
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [aspect, setAspect] = useState<number | undefined>(undefined);
-  const [selectedRatioIndex, setSelectedRatioIndex] = useState<number>(0);
-  const [originalAspect, setOriginalAspect] = useState<number | undefined>(
-    undefined,
-  );
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
-  const [cropStyle, setCropStyle] = useState<"cut" | "fill" | "stretch">("cut");
-
-  const [quality, setQuality] = useState(80);
-  const [format, setFormat] = useState("image/jpeg");
-  const [maxSizeKB, setMaxSizeKB] = useState(500);
+export default function ImageEditor({ file, source, settings: s, onChange, onProcess, onStartOver }: ImageEditorProps) {
   const [isProcessing, setIsProcessing] = useState(false);
-  const [tourStepIndex, setTourStepIndex] = useState(-1);
-
-  // Custom pixel-size state
-  const [customWidth, setCustomWidth]   = useState("");
-  const [customHeight, setCustomHeight] = useState("");
-  const [lockAspect, setLockAspect]     = useState(false);
-  const [customAspectActive, setCustomAspectActive] = useState(false);
-
-  useEffect(() => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      setImageSrc(reader.result?.toString() || null);
-      // Determine original aspect ratio
-      const img = new Image();
-      img.onload = () => {
-        const ratio = img.width / img.height;
-        setOriginalAspect(ratio);
-        setAspect(ratio); // Default to original aspect ratio
-        setSelectedRatioIndex(0); // Default to "Original"
-      };
-      img.src = reader.result?.toString() || "";
-    });
-    reader.readAsDataURL(file);
-  }, [file]);
-
-  useEffect(() => {
-    const hasSeenTour = localStorage.getItem(EDITOR_TOUR_KEY) === "1";
-    if (!hasSeenTour) {
-      setTourStepIndex(0);
-    }
-  }, []);
-
-  const finishTour = () => {
-    localStorage.setItem(EDITOR_TOUR_KEY, "1");
-    setTourStepIndex(-1);
-  };
-
-  const goToNextTourStep = () => {
-    setTourStepIndex((prev) => {
-      if (prev >= EDITOR_TOUR_STEPS.length - 1) {
-        finishTour();
-        return -1;
-      }
-      return prev + 1;
-    });
-  };
-
-  const isTourActive = tourStepIndex >= 0;
-  const activeTourStep = isTourActive ? EDITOR_TOUR_STEPS[tourStepIndex] : null;
-  const isStepHighlighted = (id: (typeof EDITOR_TOUR_STEPS)[number]["id"]) =>
-    isTourActive && activeTourStep?.id === id;
+  const [error, setError] = useState<string | null>(null);
+  const d = useMemo(() => deriveEditor(s, source), [s, source]);
+  const widthId = useId();
+  const heightId = useId();
+  const sizeHelpId = useId();
 
   const onCropComplete = useCallback(
-    (_croppedArea: any, croppedAreaPixels: any) => {
-      setCroppedAreaPixels(croppedAreaPixels);
-    },
-    [],
+    (_area: Area, pixels: Area) => onChange({ croppedAreaPixels: pixels }),
+    [onChange],
   );
 
   const handleProcess = async () => {
-    if (!imageSrc || (!croppedAreaPixels && cropStyle === "cut")) return;
     setIsProcessing(true);
+    setError(null);
     try {
-      const outW = customAspectActive && customWidth  ? parseInt(customWidth,  10) : undefined;
-      const outH = customAspectActive && customHeight ? parseInt(customHeight, 10) : undefined;
-
-      // 1. Crop
-      const croppedFile = await getCroppedImg(
-        imageSrc,
-        cropStyle === "cut" ? croppedAreaPixels : null,
-        format,
-        cropStyle,
-        aspect,
-        outW,
-        outH,
-      );
-      if (!croppedFile) throw new Error("Processing failed");
-
-      // 2. Compress
-      const compressedFile = await compressImage(
-        croppedFile,
-        quality,
-        format,
-        maxSizeKB / 1024,
-      );
-
-      onProcess(file, compressedFile);
-    } catch (error) {
-      console.error(error);
-      toast("Error processing image.");
+      const out = await renderImage(file, source, s);
+      onProcess(out);
+    } catch (err) {
+      console.error(err);
+      const msg =
+        "We couldn’t finish this image. Try a smaller size or a different format; very large photos can run out of memory on some phones.";
+      setError(msg);
+      toast(msg, "error");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const aspectRatios = [
-    { label: "Original", value: originalAspect },
-    { label: "Square 1:1", value: 1 },
-    { label: "Portrait 4:5", value: 4 / 5 },
-    { label: "Portrait 3:4", value: 3 / 4 },
-    { label: "Portrait 9:16", value: 9 / 16 },
-    { label: "16:9 landscape", value: 16 / 9 },
-    { label: "4:3", value: 4 / 3 },
-    { label: "3:2", value: 3 / 2 },
-    { label: "Blog Post", value: 1600 / 840 },
-    { label: "Open Graph", value: 1200 / 630 },
-  ];
-
-  /** Apply a custom pixel size as the active aspect ratio */
-  const applyCustomPixels = (w: string, h: string) => {
-    const wNum = parseInt(w, 10);
-    const hNum = parseInt(h, 10);
-    if (wNum > 0 && hNum > 0) {
-      setAspect(wNum / hNum);
-      setCustomAspectActive(true);
-    } else {
-      setCustomAspectActive(false);
-    }
+  const setWidth = (w: number) => {
+    if (s.lockAspect && w > 0) onChange({ width: w, height: Math.max(1, Math.round(w / (d.baseW / d.baseH))) });
+    else onChange({ width: w });
+  };
+  const setHeight = (h: number) => {
+    if (s.lockAspect && h > 0) onChange({ height: h, width: Math.max(1, Math.round(h * (d.baseW / d.baseH))) });
+    else onChange({ height: h });
   };
 
-  const handleWidthChange = (val: string) => {
-    setCustomWidth(val);
-    if (lockAspect && originalAspect && val) {
-      const w = parseInt(val, 10);
-      if (!isNaN(w) && w > 0) {
-        const derived = Math.round(w / originalAspect);
-        setCustomHeight(String(derived));
-        applyCustomPixels(val, String(derived));
-        return;
-      }
-    }
-    applyCustomPixels(val, customHeight);
-  };
-
-  const handleHeightChange = (val: string) => {
-    setCustomHeight(val);
-    if (lockAspect && originalAspect && val) {
-      const h = parseInt(val, 10);
-      if (!isNaN(h) && h > 0) {
-        const derived = Math.round(h * originalAspect);
-        setCustomWidth(String(derived));
-        applyCustomPixels(String(derived), val);
-        return;
-      }
-    }
-    applyCustomPixels(customWidth, val);
-  };
-
-  const clearCustomPixels = () => {
-    setCustomWidth("");
-    setCustomHeight("");
-    setCustomAspectActive(false);
-    // Revert to original aspect
-    setAspect(originalAspect);
-  };
-
-  if (!imageSrc)
-    return (
-      <div className="p-8 text-center text-primary font-bold animate-pulse">
-        Loading image...
-      </div>
-    );
+  const showCropper = s.mode === "crop" || d.cropActive;
+  const actionLabel = s.mode === "compress" ? "Compress image" : s.mode === "resize" ? "Resize image" : "Crop image";
 
   return (
-    <div className="glass-panel w-full max-w-5xl mx-auto rounded-xl sm:rounded-2xl md:rounded-3xl overflow-hidden flex flex-col md:flex-row shadow-2xl relative z-20">
-      {/* Cropper Area */}
-      <div className="relative w-full md:w-[60%] lg:w-2/3 aspect-[4/3] max-h-[70vh] md:aspect-auto md:max-h-none md:h-[650px] bg-slate-50 md:border-r border-black/5 overflow-hidden rounded-t-xl sm:rounded-t-2xl md:rounded-l-3xl md:rounded-tr-none">
-        {/* Subtle grid pattern background */}
-        <div className="absolute inset-0 z-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]"></div>
-        {cropStyle === "cut" ? (
-          <Cropper
-            image={imageSrc}
-            crop={crop}
-            zoom={zoom}
-            aspect={aspect}
-            onCropChange={setCrop}
-            onCropComplete={onCropComplete}
-            onZoomChange={setZoom}
-            objectFit="contain"
-            classes={{
-              containerClassName: "z-10",
-            }}
-            style={{
-              containerStyle: {
-                background: "transparent",
-              },
-              cropAreaStyle: {
-                border: "2px solid rgba(16, 185, 129, 0.8)",
-                boxShadow: "0 0 0 9999em rgba(0, 0, 0, 0.5)",
-              },
-            }}
-          />
-        ) : (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-4 sm:p-8 bg-transparent pointer-events-none">
-            <div
+    <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+      {/* The image is the subject: first on phones, the wide column on desktop. */}
+      <div className="lg:col-span-7">
+        <div className="relative h-[55svh] min-h-64 overflow-hidden rounded-md border border-rule bg-paper lg:h-[560px]">
+          {showCropper ? (
+            <Cropper
+              image={source.url}
+              crop={s.crop}
+              zoom={s.zoom}
+              aspect={d.cropAspect}
+              onCropChange={(crop) => onChange({ crop })}
+              onZoomChange={(zoom) => onChange({ zoom })}
+              onCropComplete={onCropComplete}
+              objectFit="contain"
               style={{
-                aspectRatio: aspect
-                  ? `${aspect}`
-                  : originalAspect
-                    ? `${originalAspect}`
-                    : "auto",
+                containerStyle: { background: "transparent" },
+                cropAreaStyle: { border: "2px solid #fffdf8", boxShadow: "0 0 0 9999em rgb(29 28 26 / 0.55)" },
               }}
-              className="relative w-full max-h-full flex items-center justify-center bg-white/40 border-[3px] border-dashed border-primary/60 shadow-lg overflow-hidden pointer-events-auto transition-all duration-300 rounded-sm"
-            >
-              <img
-                src={imageSrc}
-                alt={`${cropStyle === "fill" ? "Fill" : "Stretch"} Mode Preview`}
-                className={`max-w-full max-h-full ${cropStyle === "stretch" ? "w-full h-full object-fill" : "object-contain"} drop-shadow-md`}
-              />
-            </div>
-            <p className="mt-5 text-xs font-bold text-primary-foreground bg-primary px-5 py-2.5 rounded-full shadow-md text-center pointer-events-auto">
-              {cropStyle === "fill"
-                ? "Preview: The image will be entirely within this frame, padded automatically."
-                : "Preview: The image will stretch to completely fill this frame."}
-            </p>
-          </div>
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={source.url} alt={`Preview of ${file.name}`} className="absolute inset-0 size-full object-contain" />
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="min-w-0 truncate font-type text-sm font-bold text-ink" title={file.name}>
+            {file.name}
+          </p>
+          <p className="font-type text-sm text-ink-3 tabular">
+            {formatBytes(file.size)} · {source.width} × {source.height} px
+          </p>
+        </div>
+        {showCropper && (
+          <p className="mt-1 text-sm text-ink-3">
+            Drag the image to choose what stays inside the frame. Pinch or use Zoom to get closer.
+          </p>
         )}
       </div>
 
-      {/* Controls Area */}
-      <div className="w-full md:w-[40%] lg:w-1/3 p-4 sm:p-6 md:p-8 flex flex-col gap-4 sm:gap-6 md:gap-8 overflow-y-auto md:max-h-[650px] bg-white/70 backdrop-blur-xl custom-scrollbar relative">
-        <div className="absolute top-0 left-0 w-full h-12 md:h-16 bg-gradient-to-b from-white to-transparent pointer-events-none z-10"></div>
+      {/* Controls */}
+      <div className="flex flex-col gap-6 lg:col-span-5">
+        <Segmented<EditorMode>
+          label="What do you need?"
+          value={s.mode}
+          onChange={(mode) => onChange({ mode })}
+          columns={3}
+          options={[
+            { value: "compress", label: "Make it smaller", description: "Fit a file size limit" },
+            { value: "resize", label: "Resize", description: "Exact width and height" },
+            { value: "crop", label: "Crop", description: "Cut to a shape" },
+          ]}
+        />
 
-        {isTourActive && activeTourStep && (
-          <div className="sticky top-3 z-30 rounded-xl border border-primary/20 bg-white/95 backdrop-blur-md shadow-lg p-3 sm:p-4">
-            <p className="text-[11px] sm:text-xs font-semibold text-primary mb-1">
-              Step {tourStepIndex + 1} of {EDITOR_TOUR_STEPS.length}
-            </p>
-            <h3 className="text-sm sm:text-base font-bold text-foreground">
-              {activeTourStep.title}
-            </h3>
-            <p className="text-xs sm:text-sm text-secondary-foreground mt-1 leading-relaxed">
-              {activeTourStep.description}
-            </p>
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={finishTour}
-                className="text-xs sm:text-sm font-semibold text-secondary-foreground hover:text-foreground transition-colors"
-              >
-                Skip tour
-              </button>
-              <div className="flex items-center gap-2">
+        {s.mode === "compress" && (
+          <div className="space-y-3">
+            <NumberSlider
+              label="Keep the file under"
+              value={s.targetKB}
+              onChange={(targetKB) => onChange({ targetKB })}
+              min={10}
+              max={10240}
+              step={1}
+              unit="KB"
+              presets={TARGET_PRESETS}
+              formatPreset={formatTarget}
+              help={
+                <>
+                  Pick the limit from your form or upload page. We save at your starting quality ({s.quality}%) and, if
+                  the file is still too big, lower the quality in small steps (up to 10 tries) until it fits. The width
+                  and height stay the same.
+                </>
+              }
+            />
+            {s.format === "image/png" && (
+              <InlineAlert tone="info">
+                PNG keeps every detail, so it shrinks least: to fit a limit it reduces the number of colours. For the
+                smallest file, choose JPG or WebP under Format and quality.
+              </InlineAlert>
+            )}
+          </div>
+        )}
+
+        {s.mode === "resize" && (
+          <div className="space-y-4">
+            <div>
+              <p className="mb-2 text-sm font-bold text-ink">Common sizes</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Common sizes">
+                {SIZE_PRESETS.map((p) => {
+                  const active = s.width === p.w && s.height === p.h;
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onChange({ width: p.w, height: p.h, lockAspect: false })}
+                      className={cn(
+                        "target rounded-md border px-3 text-sm font-semibold transition-colors",
+                        active ? "border-ink bg-ink text-white" : "border-rule-strong bg-card text-ink-2 hover:border-ink",
+                      )}
+                    >
+                      {p.label} <span className="font-type tabular">{p.w}×{p.h}</span>
+                    </button>
+                  );
+                })}
                 <button
                   type="button"
                   onClick={() =>
-                    setTourStepIndex((prev) => Math.max(0, prev - 1))
+                    onChange({ width: Math.round(d.baseW / 2), height: Math.round(d.baseH / 2), lockAspect: true })
                   }
-                  disabled={tourStepIndex === 0}
-                  className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border border-primary/20 text-foreground bg-white hover:bg-primary/5 disabled:opacity-50"
+                  className="target rounded-md border border-rule-strong bg-card px-3 text-sm font-semibold text-ink-2 transition-colors hover:border-ink"
                 >
-                  Back
-                </button>
-                <button
-                  type="button"
-                  onClick={goToNextTourStep}
-                  className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-white bg-primary hover:bg-primary/90"
-                >
-                  {tourStepIndex === EDITOR_TOUR_STEPS.length - 1
-                    ? "Finish"
-                    : "Next"}
+                  Half size
                 </button>
               </div>
             </div>
+
+            <fieldset aria-describedby={sizeHelpId}>
+              <legend className="mb-2 text-sm font-bold text-ink">Exact size in pixels</legend>
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor={widthId} className="mb-1 block text-sm text-ink-2">
+                    Width
+                  </label>
+                  <input
+                    id={widthId}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={20000}
+                    placeholder={String(d.baseW)}
+                    value={s.width || ""}
+                    onChange={(e) => setWidth(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                    className="target h-11 w-full rounded-md border border-rule-strong bg-white px-3 font-type font-bold text-ink tabular placeholder:font-normal placeholder:text-ink-3 focus:border-ink focus:outline-none focus:ring-2 focus:ring-pdf/30"
+                  />
+                </div>
+                <button
+                  type="button"
+                  aria-pressed={s.lockAspect}
+                  onClick={() => onChange({ lockAspect: !s.lockAspect })}
+                  className={cn(
+                    "target grid size-11 shrink-0 place-items-center rounded-md border transition-colors",
+                    s.lockAspect ? "border-ink bg-ink text-white" : "border-rule-strong bg-card text-ink-2 hover:border-ink",
+                  )}
+                  aria-label={s.lockAspect ? "Proportions locked" : "Lock proportions"}
+                  title={s.lockAspect ? "Proportions locked" : "Lock proportions"}
+                >
+                  {s.lockAspect ? <Lock aria-hidden className="size-4" /> : <LockOpen aria-hidden className="size-4" />}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <label htmlFor={heightId} className="mb-1 block text-sm text-ink-2">
+                    Height
+                  </label>
+                  <input
+                    id={heightId}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={20000}
+                    placeholder={String(d.baseH)}
+                    value={s.height || ""}
+                    onChange={(e) => setHeight(Math.max(0, Math.round(Number(e.target.value) || 0)))}
+                    className="target h-11 w-full rounded-md border border-rule-strong bg-white px-3 font-type font-bold text-ink tabular placeholder:font-normal placeholder:text-ink-3 focus:border-ink focus:outline-none focus:ring-2 focus:ring-pdf/30"
+                  />
+                </div>
+              </div>
+              <Help id={sizeHelpId}>
+                {s.lockAspect
+                  ? "Proportions are locked: change one side and the other follows."
+                  : "Proportions are free: set both sides."}{" "}
+                Leave empty to keep the current size ({d.baseW} × {d.baseH} px).
+              </Help>
+              {(s.width > 0 || s.height > 0) && (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => onChange({ width: 0, height: 0, lockAspect: true })}
+                >
+                  <X aria-hidden className="size-4" />
+                  Keep original size
+                </Button>
+              )}
+            </fieldset>
+
+            {s.width > 0 && s.height > 0 && (d.ratioMismatch || d.shapeFromResize) && (
+              <Segmented<FitMode>
+                label="The shape is different from your image. How should it fit?"
+                value={s.fit}
+                onChange={(fit) => onChange({ fit })}
+                columns={3}
+                options={[
+                  { value: "crop", label: "Crop to shape", description: "Trims edges; you choose what stays" },
+                  {
+                    value: "fit",
+                    label: "Fit inside (adds borders)",
+                    description: "Whole image, white or clear borders",
+                  },
+                  { value: "stretch", label: "Stretch to fill", description: "Whole image, may look squashed" },
+                ]}
+              />
+            )}
           </div>
         )}
 
-        <div
-          className={`relative z-20 rounded-xl transition-all ${
-            isStepHighlighted("overview")
-              ? "ring-2 ring-primary/70 bg-primary/5 p-2"
-              : ""
-          }`}
-        >
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground flex items-center gap-2 mb-1 sm:mb-2">
-            <Settings className="w-5 h-5 sm:w-6 sm:h-6 text-primary" /> Editor
-            Settings
-          </h2>
-          <p className="text-xs sm:text-sm text-secondary-foreground font-medium leading-relaxed">
-            Adjust crop limits and precise compression targets below.
-          </p>
-        </div>
-
-        {/* Crop Style */}
-        <div className="space-y-2 sm:space-y-3 rounded-xl transition-all">
-          <label className="block text-xs sm:text-sm font-semibold text-foreground leading-relaxed mb-1">
-            Crop Style
-          </label>
-          <div className="grid grid-cols-3 gap-2 pt-1">
-            <button
-              onClick={() => setCropStyle("cut")}
-              className={`relative overflow-hidden py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-300 shadow-sm w-full min-h-11 flex items-center justify-center group ${
-                cropStyle === "cut"
-                  ? "bg-primary text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)] ring-2 ring-primary border-transparent"
-                  : "bg-white hover:bg-primary/5 text-foreground border border-primary/20 hover:border-primary/50"
-              }`}
-            >
-              Cut (Lossy)
-            </button>
-            <button
-              onClick={() => setCropStyle("fill")}
-              className={`relative overflow-hidden py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-300 shadow-sm w-full min-h-11 flex items-center justify-center group ${
-                cropStyle === "fill"
-                  ? "bg-primary text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)] ring-2 ring-primary border-transparent"
-                  : "bg-white hover:bg-primary/5 text-foreground border border-primary/20 hover:border-primary/50"
-              }`}
-            >
-              Fill (Lossless)
-            </button>
-            <button
-              onClick={() => setCropStyle("stretch")}
-              className={`relative overflow-hidden py-2.5 px-3 rounded-xl text-sm font-semibold transition-all duration-300 shadow-sm w-full min-h-11 flex items-center justify-center group ${
-                cropStyle === "stretch"
-                  ? "bg-primary text-white shadow-[0_4px_15px_rgba(16,185,129,0.3)] ring-2 ring-primary border-transparent"
-                  : "bg-white hover:bg-primary/5 text-foreground border border-primary/20 hover:border-primary/50"
-              }`}
-            >
-              Stretch
-            </button>
-          </div>
-        </div>
-
-        {/* Aspect Ratio */}
-        <div
-          className={`space-y-2 sm:space-y-3 rounded-xl transition-all ${
-            isStepHighlighted("aspect")
-              ? "ring-2 ring-primary/70 bg-primary/5 p-2"
-              : ""
-          }`}
-        >
-          <label className="block text-xs sm:text-sm font-semibold text-foreground leading-relaxed mb-1">
-            Crop Aspect Ratio
-          </label>
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            {aspectRatios.map((ratio, idx) => (
-              <button
-                key={idx}
-                onClick={() => {
-                  setAspect(ratio.value);
-                  setSelectedRatioIndex(idx);
-                  setCustomAspectActive(false);
-                }}
-                className={`relative overflow-hidden py-2.5 sm:py-3 px-1.5 sm:px-3 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-semibold leading-tight text-center transition-all duration-300 shadow-sm outline-none w-full min-h-11 flex items-center justify-center group ${
-                  !customAspectActive && selectedRatioIndex === idx
-                    ? "bg-primary text-white scale-[1.02] shadow-[0_4px_15px_rgba(16,185,129,0.3)] ring-2 ring-primary border-transparent"
-                    : "bg-white hover:bg-primary/5 text-foreground border border-primary/20 hover:border-primary/50"
-                }`}
-              >
-                <span className="relative z-10 wrap-break-word">
-                  {ratio.label}
-                </span>
-                {!customAspectActive && selectedRatioIndex === idx && (
-                  <span className="absolute inset-0 bg-white/20 w-full h-full -skew-x-12 -translate-x-full group-hover:animate-[shine_1s_ease-in-out]"></span>
+        {s.mode === "crop" && (
+          <div className="space-y-4">
+            <fieldset disabled={d.shapeFromResize}>
+              <legend className="mb-2 text-sm font-bold text-ink">Shape</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {[...RATIOS, ...(s.ratioKey === "custom" && s.customAspect ? [{ key: "custom", label: "From your link" }] : [])].map(
+                  (r) => {
+                    const active = s.ratioKey === r.key;
+                    return (
+                      <button
+                        key={r.key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onChange({ ratioKey: r.key, crop: { x: 0, y: 0 }, zoom: 1 })}
+                        className={cn(
+                          "target rounded-md border px-2 py-1.5 text-sm font-semibold leading-tight transition-colors disabled:opacity-45",
+                          active ? "border-ink bg-ink text-white" : "border-rule-strong bg-card text-ink-2 hover:border-ink",
+                        )}
+                      >
+                        {r.label}
+                      </button>
+                    );
+                  },
                 )}
-              </button>
-            ))}
-          </div>
-
-          {/* ── Custom Pixel Size ── */}
-          <div className={`mt-3 rounded-xl border-2 transition-all duration-300 ${
-            customAspectActive
-              ? "border-primary/50 bg-primary/5 shadow-[0_0_0_3px_rgba(16,185,129,0.15)]"
-              : "border-gray-100 bg-white/60"
-          } p-3 space-y-3`}>
-
-            {/* header row */}
-            <div className="flex items-center justify-between">
-              <p className="text-[11px] sm:text-xs font-bold text-foreground tracking-wide uppercase">
-                Custom Pixel Size
-              </p>
-              <div className="flex items-center gap-2">
-                {customAspectActive && (
-                  <span className="inline-flex items-center gap-1 bg-primary text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
-                    {customWidth}×{customHeight}
-                    <button
-                      type="button"
-                      onClick={clearCustomPixels}
-                      aria-label="Clear custom size"
-                      className="ml-0.5 hover:opacity-70 transition-opacity"
-                    >
-                      <X className="w-2.5 h-2.5" />
-                    </button>
-                  </span>
-                )}
-                {/* Lock-aspect toggle */}
-                <button
-                  type="button"
-                  onClick={() => setLockAspect((p) => !p)}
-                  title={lockAspect ? "Unlock aspect ratio" : "Lock to original aspect ratio"}
-                  className={`flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-lg border transition-all duration-200 ${
-                    lockAspect
-                      ? "bg-primary/10 border-primary/40 text-primary"
-                      : "bg-white border-gray-200 text-secondary-foreground hover:border-primary/30"
-                  }`}
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    {lockAspect
-                      ? <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>  
-                      : <><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></>}
-                  </svg>
-                  {lockAspect ? "Locked" : "Lock"}
-                </button>
               </div>
-            </div>
-
-            {/* W × H inputs */}
-            <div className="flex items-center gap-2">
-              <div className="flex-1 relative">
-                <label className="block text-[10px] font-semibold text-secondary-foreground mb-1 ml-0.5">Width (px)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20000}
-                  placeholder="e.g. 1920"
-                  value={customWidth}
-                  onChange={(e) => handleWidthChange(e.target.value)}
-                  className={`w-full py-2 px-3 rounded-lg text-sm font-semibold border-2 outline-none transition-all duration-200 bg-white
-                    focus:ring-2 focus:ring-primary/30 focus:border-primary
-                    ${ customAspectActive ? "border-primary/40 text-primary" : "border-gray-200 text-foreground" }
-                    [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
-                />
-              </div>
-
-              <div className="pt-5 text-secondary-foreground font-bold text-base select-none">×</div>
-
-              <div className="flex-1 relative">
-                <label className="block text-[10px] font-semibold text-secondary-foreground mb-1 ml-0.5">Height (px)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20000}
-                  placeholder="e.g. 1080"
-                  value={customHeight}
-                  onChange={(e) => handleHeightChange(e.target.value)}
-                  className={`w-full py-2 px-3 rounded-lg text-sm font-semibold border-2 outline-none transition-all duration-200 bg-white
-                    focus:ring-2 focus:ring-primary/30 focus:border-primary
-                    ${ customAspectActive ? "border-primary/40 text-primary" : "border-gray-200 text-foreground" }
-                    [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
-                />
-              </div>
-            </div>
-
-            {customAspectActive && (
-              <p className="text-[10px] text-primary font-medium flex items-center gap-1">
-                <Check className="w-3 h-3" />
-                Output will be scaled to exactly {customWidth}×{customHeight} px
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Zoom */}
-        {cropStyle === "cut" && (
-          <div
-            className={`space-y-2 rounded-xl transition-all ${
-              isStepHighlighted("zoom")
-                ? "ring-2 ring-primary/70 bg-primary/5 p-2"
-                : ""
-            }`}
-          >
-            <label className="text-xs sm:text-sm font-semibold text-foreground flex justify-between">
-              Zoom Level{" "}
-              <span className="text-primary text-xs sm:text-sm">
-                {zoom.toFixed(1)}x
-              </span>
-            </label>
-            <input
-              type="range"
+              {d.shapeFromResize && (
+                <Help>
+                  The shape comes from your Resize size ({s.width} × {s.height}). Change it under Resize.
+                </Help>
+              )}
+            </fieldset>
+            <NumberSlider
+              label="Zoom"
+              value={Math.round(s.zoom * 10) / 10}
+              onChange={(zoom) => onChange({ zoom: Math.min(3, Math.max(1, zoom)) })}
               min={1}
               max={3}
               step={0.1}
-              value={zoom}
-              onChange={(e) => setZoom(Number(e.target.value))}
-              className="w-full h-2.5 bg-gray-200 rounded-full appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all hover:bg-gray-300 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow-md"
+              unit="×"
+              help="Zoom in to crop tighter. Drag the image to move it inside the frame."
             />
           </div>
         )}
 
-        <hr className="border-primary/20" />
-
-        {/* Compression Settings */}
-        <div
-          className={`space-y-2 rounded-xl transition-all ${
-            isStepHighlighted("size")
-              ? "ring-2 ring-primary/70 bg-primary/5 p-2"
-              : ""
-          }`}
-        >
-          <label className="text-xs sm:text-sm font-semibold text-foreground flex justify-between items-center">
-            Target Max Size{" "}
-            <span className="text-primary font-mono bg-primary/10 px-1.5 sm:px-2 py-0.5 rounded-md text-xs sm:text-sm">
-              {maxSizeKB} KB
-            </span>
-          </label>
-          <input
-            type="range"
-            min={50}
-            max={5000}
-            step={50}
-            value={maxSizeKB}
-            onChange={(e) => setMaxSizeKB(Number(e.target.value))}
-            className="w-full h-2.5 bg-gray-200 rounded-full appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all hover:bg-gray-300 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow-md"
+        <Advanced label={`Format and quality: ${formatName(s.format)}, ${s.quality}%`}>
+          <Segmented<OutputFormat>
+            label="Save as"
+            value={s.format}
+            onChange={(format) => onChange({ format })}
+            columns={3}
+            options={[
+              { value: "image/jpeg", label: "JPG", description: "Best for photos, smallest" },
+              { value: "image/png", label: "PNG", description: "Keeps transparency, larger" },
+              { value: "image/webp", label: "WebP", description: "Small, works in modern browsers" },
+            ]}
           />
-        </div>
-
-        <div
-          className={`space-y-2 rounded-xl transition-all ${
-            isStepHighlighted("quality")
-              ? "ring-2 ring-primary/70 bg-primary/5 p-2"
-              : ""
-          }`}
-        >
-          <label className="text-xs sm:text-sm font-semibold text-foreground flex justify-between items-center">
-            Quality Target{" "}
-            <span className="text-primary font-mono bg-primary/10 px-1.5 sm:px-2 py-0.5 rounded-md text-xs sm:text-sm">
-              {quality}%
-            </span>
-          </label>
-          <input
-            type="range"
+          <NumberSlider
+            label="Starting quality"
+            value={s.quality}
+            onChange={(quality) => onChange({ quality })}
             min={10}
             max={100}
-            step={5}
-            value={quality}
-            onChange={(e) => setQuality(Number(e.target.value))}
-            className="w-full h-2.5 bg-gray-200 rounded-full appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all hover:bg-gray-300 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary [&::-webkit-slider-thumb]:shadow-md"
+            step={1}
+            unit="%"
+            help={
+              s.format === "image/png"
+                ? "PNG is lossless: here quality sets how many colours are kept. Lower means fewer colours and a smaller file."
+                : d.useLimit
+                  ? "Higher keeps more detail. With a size limit on, this is where we start; it is lowered only as far as needed to fit."
+                  : "Higher keeps more detail; lower makes a smaller file. 80% looks the same as the original for most photos."
+            }
           />
-        </div>
-
-        <div
-          className={`space-y-2 rounded-xl transition-all ${
-            isStepHighlighted("format")
-              ? "ring-2 ring-primary/70 bg-primary/5 p-2"
-              : ""
-          }`}
-        >
-          <label className="text-xs sm:text-sm font-semibold text-foreground">
-            Output Format
-          </label>
-          <select
-            value={format}
-            onChange={(e) => setFormat(e.target.value)}
-            className="w-full py-2.5 sm:py-3.5 pl-3 sm:pl-4 pr-10 rounded-lg sm:rounded-xl bg-white border-2 border-gray-100 hover:border-gray-200 focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none text-foreground font-bold shadow-sm transition-all appearance-none cursor-pointer text-xs sm:text-base truncate"
-            style={{
-              backgroundImage:
-                'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2310b981%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E")',
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "right 1rem top 50%",
-              backgroundSize: "0.65rem auto",
-            }}
-          >
-            <option value="image/jpeg">JPEG (.jpg) - Best Quality</option>
-            <option value="image/png">PNG (.png) - Transparent</option>
-            <option value="image/webp">WEBP (.webp) - Fast & Modern</option>
-          </select>
-        </div>
-
-        <div
-          className={`mt-auto pt-3 sm:pt-4 flex flex-col sm:flex-row gap-2 sm:gap-3 rounded-xl transition-all ${
-            isStepHighlighted("actions")
-              ? "ring-2 ring-primary/70 bg-primary/5 p-2"
-              : ""
-          }`}
-        >
-          <button
-            onClick={onCancel}
-            disabled={isProcessing}
-            className="flex flex-1 py-3 sm:py-3.5 px-2 sm:px-3 rounded-lg sm:rounded-xl items-center justify-center gap-2 font-semibold text-foreground bg-white hover:bg-red-50 hover:text-red-500 hover:border-red-200 transition-all duration-300 border-2 border-gray-200 shadow-sm disabled:opacity-50 text-xs sm:text-sm whitespace-nowrap"
-          >
-            <X className="w-4 h-4 transition-transform group-hover:rotate-90 shrink-0" />{" "}
-            Cancel
-          </button>
-          <button
-            onClick={handleProcess}
-            disabled={isProcessing}
-            className="group flex flex-1 py-3 sm:py-3.5 px-2 sm:px-3 rounded-lg sm:rounded-xl items-center justify-center gap-1.5 sm:gap-2 font-bold text-white bg-primary hover:bg-primary/90 shadow-[0_4px_14px_0_rgba(16,185,129,0.39)] hover:shadow-[0_8px_25px_rgba(16,185,129,0.4)] hover:-translate-y-1 transition-all duration-300 disabled:opacity-70 disabled:transform-none disabled:shadow-none overflow-hidden relative text-xs sm:text-sm whitespace-nowrap"
-          >
-            <span className="absolute inset-0 w-full h-full bg-white/20 -translate-x-full group-hover:animate-[shine_1.5s_ease-in-out_infinite]"></span>
-            <span className="relative z-10 flex items-center gap-1.5 sm:gap-2">
-              {isProcessing ? (
-                <RefreshCcw className="w-4 h-4 animate-spin shrink-0" />
-              ) : (
-                <Check className="w-4 h-4 transition-transform group-hover:scale-125 shrink-0" />
+          {s.mode !== "compress" && (
+            <div className="space-y-3">
+              <label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-ink">
+                <input
+                  type="checkbox"
+                  checked={s.limitSize}
+                  onChange={(e) => onChange({ limitSize: e.target.checked })}
+                  className="size-5 accent-ink"
+                />
+                Also keep the file under a size limit
+              </label>
+              {s.limitSize && (
+                <NumberSlider
+                  label="Size limit"
+                  value={s.targetKB}
+                  onChange={(targetKB) => onChange({ targetKB })}
+                  min={10}
+                  max={10240}
+                  unit="KB"
+                  presets={TARGET_PRESETS}
+                  formatPreset={formatTarget}
+                />
               )}
-              {isProcessing ? "Processing..." : "Apply & Save"}
-            </span>
-          </button>
+            </div>
+          )}
+        </Advanced>
+
+        {/* What you'll get, then the one action. Sticky on phones so it is always in reach. */}
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-rule bg-card px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:border-t-0 lg:bg-transparent lg:p-0">
+          <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+            <dt className="text-ink-3">Size</dt>
+            <dd className="text-right font-type font-bold text-ink tabular">
+              {d.outW} × {d.outH} px{d.cropActive ? ", cropped" : ""}
+            </dd>
+            <dt className="text-ink-3">File size</dt>
+            <dd className="text-right font-type font-bold text-ink tabular">
+              {d.useLimit ? `under ${formatTarget(s.targetKB)}` : "no limit"}
+            </dd>
+            <dt className="text-ink-3">Format</dt>
+            <dd className="text-right font-type font-bold text-ink">{formatName(s.format)}</dd>
+          </dl>
+          {error && (
+            <InlineAlert className="mb-3" title="Something went wrong">
+              {error}
+            </InlineAlert>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button size="lg" variant="primary" onClick={handleProcess} disabled={isProcessing} className="flex-1">
+              {isProcessing && <Loader2 aria-hidden className="size-5 animate-spin" />}
+              {isProcessing ? "Working on it…" : actionLabel}
+            </Button>
+            <ConfirmAction
+              label="Start over"
+              confirmLabel="Discard image"
+              question="Your image and settings will be cleared."
+              onConfirm={onStartOver}
+            />
+          </div>
+          <p aria-live="polite" className="sr-only">
+            {isProcessing ? "Working on your image." : ""}
+          </p>
         </div>
       </div>
     </div>

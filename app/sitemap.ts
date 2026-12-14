@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { allTools, categoryPages } from "@/lib/tools-config";
+import { allIntents } from "@/lib/intents";
 import { absoluteUrl } from "@/lib/seo";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -9,7 +10,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: absoluteUrl("/"), lastModified, changeFrequency: "weekly", priority: 1 },
   ];
 
-  const categories: MetadataRoute.Sitemap = categoryPages.map((page) => ({
+  // Hubs: /tools, /image-tools, /pdf-tools.
+  const hubs: MetadataRoute.Sitemap = categoryPages.map((page) => ({
     url: absoluteUrl(page.href),
     lastModified,
     changeFrequency: "weekly",
@@ -20,15 +22,23 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: absoluteUrl(tool.href),
     lastModified,
     changeFrequency: "monthly",
+    priority: 0.9,
+  }));
+
+  // Intent landing pages (app/[intent]).
+  const intents: MetadataRoute.Sitemap = allIntents.map((intent) => ({
+    url: absoluteUrl(`/${intent.slug}`),
+    lastModified,
+    changeFrequency: "monthly",
     priority: 0.8,
   }));
 
   const misc: MetadataRoute.Sitemap = ["/features", "/faq", "/privacy"].map((path) => ({
     url: absoluteUrl(path),
     lastModified,
-    changeFrequency: "monthly",
-    priority: 0.5,
+    changeFrequency: "yearly",
+    priority: 0.4,
   }));
 
-  return [...home, ...categories, ...tools, ...misc];
+  return [...home, ...hubs, ...tools, ...intents, ...misc];
 }

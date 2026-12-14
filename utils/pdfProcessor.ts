@@ -338,6 +338,8 @@ export interface PageNumberOptions {
   footerText?: string;
   startNumber?: number;
   fontSize?: number;
+  /** Leave the first page (a cover) unnumbered; numbering starts on page 2. */
+  skipFirstPage?: boolean;
 }
 
 export interface SplitRange {
@@ -438,6 +440,7 @@ export async function addPageNumbersAndHeaders(
     footerText = '',
     startNumber = 1,
     fontSize = 10,
+    skipFirstPage = false,
   } = options;
 
   const pdfDoc = await PDFDocument.load(await file.arrayBuffer());
@@ -445,8 +448,9 @@ export async function addPageNumbersAndHeaders(
   const pages = pdfDoc.getPages();
 
   pages.forEach((page, i) => {
+    if (skipFirstPage && i === 0) return;
     const { width, height } = page.getSize();
-    const pageNum = String(startNumber + i);
+    const pageNum = String(startNumber + i - (skipFirstPage ? 1 : 0));
     const margin = 30;
     const textWidth = font.widthOfTextAtSize(pageNum, fontSize);
 
@@ -497,18 +501,30 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function compressPdf(file: File, quality: number): Promise<File> {
+export async function compressPdf(
+  file: File,
+  quality: number,
+  onProgress?: (done: number, total: number) => void
+): Promise<File> {
   const arrayBuffer = await file.arrayBuffer();
   const pdfDoc = await PDFDocument.load(arrayBuffer);
 
-  const enumerateImages = pdfDoc.context.enumerateIndirectObjects();
-  
+  const enumerateImages = pdfDoc.context
+    .enumerateIndirectObjects()
+    .filter(
+      ([, obj]) =>
+        obj instanceof PDFRawStream && obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Image')
+    );
+  const total = enumerateImages.length;
+  let done = 0;
+  onProgress?.(0, total);
+
   for (const [ref, pdfObject] of enumerateImages) {
+    if (done > 0) onProgress?.(done, total);
+    done++;
     if (!(pdfObject instanceof PDFRawStream)) continue;
     
     const dict = pdfObject.dict;
-    const subtype = dict.get(PDFName.of('Subtype'));
-    if (subtype !== PDFName.of('Image')) continue;
 
     const filter = dict.get(PDFName.of('Filter'));
 
@@ -552,7 +568,106 @@ export async function compressPdf(file: File, quality: number): Promise<File> {
     }
   }
 
+  onProgress?.(total, total);
   const pdfBytes = await pdfDoc.save({ useObjectStreams: false });
   const newName = file.name.replace(/\.[^/.]+$/, "") + "_compressed.pdf";
   return new File([pdfBytes as any], newName, { type: 'application/pdf' });
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Small read-only helpers for the PDF tool UIs                        */
+/* ------------------------------------------------------------------ */
+
+export interface PdfInspection {
+  pages: number;
+  /** Why the file can't be used, if it can't. */
+  problem?: 'encrypted' | 'unreadable';
+}
+
+/** Page count plus a plain reason when the PDF can't be opened. Never throws. */
+export async function inspectPdf(file: File): Promise<PdfInspection> {
+  try {
+    const pdf = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+    return { pages: pdf.getPageCount() };
+  } catch (error) {
+    const message = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+    return { pages: 0, problem: /encrypt/i.test(message) ? 'encrypted' : 'unreadable' };
+  }
+}
+
+/**
+ * How many embedded images compressPdf can actually shrink (JPEG photos and
+ * scans), out of all images in the file. Lets the UI say up front when a PDF
+ * has nothing to compress.
+ */
+export async function countCompressibleImages(file: File): Promise<{ jpeg: number; images: number }> {
+  const pdfDoc = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+  let jpeg = 0;
+  let images = 0;
+  for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    if (obj.dict.get(PDFName.of('Subtype')) !== PDFName.of('Image')) continue;
+    images++;
+    const filter = obj.dict.get(PDFName.of('Filter'));
+    const names =
+      filter instanceof PDFName
+        ? [filter.decodeText()]
+        : filter instanceof PDFArray
+          ? filter.asArray().map((f) => (f instanceof PDFName ? f.decodeText() : ''))
+          : [];
+    if (names[names.length - 1] === 'DCTDecode' && names.slice(0, -1).every((f) => f === 'FlateDecode')) jpeg++;
+  }
+  return { jpeg, images };
+}
+
+/** Copy the given pages (0-based, in the order given) into one new PDF. */
+export async function extractPages(file: File, indices: number[], filename?: string): Promise<File> {
+  const src = await PDFDocument.load(await file.arrayBuffer());
+  const dst = await PDFDocument.create();
+  const pages = await dst.copyPages(src, indices);
+  pages.forEach((page) => dst.addPage(page));
+  const bytes = await dst.save();
+  const baseName = file.name.replace(/\.[^/.]+$/, '');
+  return new File([bytes as BlobPart], filename ?? `${baseName}_pages.pdf`, { type: 'application/pdf' });
+}
+
+/** Several new PDFs from one source, loading the source only once. */
+export async function extractPageGroups(
+  file: File,
+  groups: { indices: number[]; filename: string }[]
+): Promise<File[]> {
+  const src = await PDFDocument.load(await file.arrayBuffer());
+  const out: File[] = [];
+  for (const group of groups) {
+    const dst = await PDFDocument.create();
+    const pages = await dst.copyPages(src, group.indices);
+    pages.forEach((page) => dst.addPage(page));
+    const bytes = await dst.save();
+    out.push(new File([bytes as BlobPart], group.filename, { type: 'application/pdf' }));
+  }
+  return out;
+}
+
+/**
+ * Build a PDF from a page plan: any subset of pages, in any order, each
+ * turned by a quarter-turn amount *added* to the rotation it already has,
+ * so the result matches what the page thumbnails show.
+ */
+export async function arrangePdfPages(
+  file: File,
+  plan: { index: number; turn: 0 | 90 | 180 | 270 }[]
+): Promise<File> {
+  if (plan.length === 0) throw new Error('Keep at least one page.');
+  const src = await PDFDocument.load(await file.arrayBuffer());
+  const dst = await PDFDocument.create();
+  const pages = await dst.copyPages(src, plan.map((p) => p.index));
+  pages.forEach((page, i) => {
+    const turn = plan[i].turn;
+    if (turn) page.setRotation(degrees((page.getRotation().angle + turn) % 360));
+    dst.addPage(page);
+  });
+  const bytes = await dst.save();
+  const newName = file.name.replace(/\.[^/.]+$/, '') + '_edited.pdf';
+  return new File([bytes as BlobPart], newName, { type: 'application/pdf' });
 }

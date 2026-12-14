@@ -96,14 +96,15 @@ export const pdfToolCategories: ToolCategory[] = [
           "Convert Word (.docx) documents to PDF free in your browser. No uploads, no watermarks — your files never leave your device.",
         keywords: ["word to pdf", "docx to pdf", "convert word to pdf free", "docx to pdf converter online"],
         longDescription:
-          "Convert Microsoft Word documents to clean, shareable PDFs in seconds. The conversion runs entirely on your device, so contracts, resumes, and reports stay private while keeping their formatting intact.",
+          "Convert Microsoft Word documents to shareable PDFs in seconds. Headings, paragraphs, lists, tables and pictures come across, and the conversion runs entirely on your device, so contracts, resumes and reports stay private.",
         howTo: [
-          "Drop a .docx file into the upload area or click to browse.",
-          "Preview the converted document.",
-          "Click Download to save your PDF.",
+          "Drop a .docx file, or choose one from your device.",
+          "Pick the paper size and page direction.",
+          "Select Convert to PDF, check the page preview, then download your PDF.",
         ],
         faqs: [
-          { q: "Does it preserve formatting?", a: "Headings, paragraphs, lists, and basic tables are preserved. Very complex layouts with embedded objects may render slightly differently." },
+          { q: "Does it preserve formatting?", a: "Headings, paragraphs, lists, basic tables and pictures are kept. Page headers and footers, columns, text boxes and exact fonts are not, so page breaks can move. The PDF pages are images of your content, so text can't be selected or searched." },
+          { q: "Can I convert older .doc files?", a: "Not directly. Open the file in Word, LibreOffice or Google Docs, save it as .docx, then convert that copy." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -112,7 +113,7 @@ export const pdfToolCategories: ToolCategory[] = [
       {
         href: "/ppt-to-pdf",
         title: "PPT to PDF",
-        description: "Convert .pptx presentations.",
+        description: "Turn the text of .pptx slides into a PDF.",
         icon: Presentation,
         color: "text-orange-500",
         bg: "bg-orange-100",
@@ -123,14 +124,14 @@ export const pdfToolCategories: ToolCategory[] = [
           "Convert PowerPoint (.pptx) presentations to PDF for free, directly in your browser. No uploads, no sign-up — slides stay on your device.",
         keywords: ["ppt to pdf", "pptx to pdf", "powerpoint to pdf converter", "convert presentation to pdf"],
         longDescription:
-          "Turn PowerPoint presentations into PDFs you can share with anyone — no PowerPoint required on the recipient's side. Each slide becomes a PDF page, converted privately on your device.",
+          "Turn the text of a PowerPoint presentation into a PDF you can share with anyone, no PowerPoint needed. The words on each slide are laid out in order, privately on your device. Pictures, charts and slide design are not carried over.",
         howTo: [
-          "Drop a .pptx file into the upload area.",
-          "Wait a moment while slides are rendered.",
-          "Download the finished PDF.",
+          "Drop a .pptx file.",
+          "Pick the paper size and page direction.",
+          "Select Convert to PDF, check the preview, then download.",
         ],
         faqs: [
-          { q: "Are animations preserved?", a: "PDF is a static format, so animations and transitions are flattened — each slide is exported as it appears in its final state." },
+          { q: "Will the PDF look like my slides?", a: "No. Only the text on each slide comes across, laid out as simple boxes one after another. Pictures, charts, colours, slide design and animations are not kept. For an exact copy, use Save as PDF in PowerPoint or Google Slides." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -139,7 +140,7 @@ export const pdfToolCategories: ToolCategory[] = [
       {
         href: "/excel-to-pdf",
         title: "Excel to PDF",
-        description: "Convert spreadsheets.",
+        description: "Convert spreadsheets and CSV files.",
         icon: Sheet,
         color: "text-green-600",
         bg: "bg-green-100",
@@ -150,14 +151,15 @@ export const pdfToolCategories: ToolCategory[] = [
           "Convert Excel (.xlsx) spreadsheets to PDF free in your browser. No uploads — financial data and reports stay on your device.",
         keywords: ["excel to pdf", "xlsx to pdf", "spreadsheet to pdf converter", "convert excel to pdf free"],
         longDescription:
-          "Convert Excel workbooks into print-ready PDFs. Ideal for invoices, reports, and financial statements — the data is processed locally, so sensitive numbers never touch a server.",
+          "Turn Excel workbooks and CSV files into PDFs for invoices, reports and statements. Every sheet's values are laid out as plain tables, processed on your device so sensitive numbers never touch a server.",
         howTo: [
-          "Drop an .xlsx file into the upload area.",
-          "Each sheet is laid out as PDF pages automatically.",
-          "Download your PDF.",
+          "Drop an .xlsx, .xls or .csv file.",
+          "Pick the paper size and page direction. Landscape suits wide sheets.",
+          "Select Convert to PDF, check the preview, then download.",
         ],
         faqs: [
           { q: "Are all sheets converted?", a: "Yes, every sheet in the workbook is included in the output PDF in order." },
+          { q: "Is the formatting kept?", a: "Cell values are kept, in plain bordered tables. Colours, charts, column widths and print settings are not, and very wide sheets can be cut off at the right edge." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -177,14 +179,15 @@ export const pdfToolCategories: ToolCategory[] = [
           "Convert HTML code or files to PDF free in your browser. Renders your markup with styling — no uploads, no server round-trips.",
         keywords: ["html to pdf", "convert html to pdf", "html to pdf converter online free", "webpage to pdf"],
         longDescription:
-          "Paste HTML or upload an .html file and get a rendered PDF that respects your markup and inline styles. Everything is rendered locally in your browser.",
+          "Paste HTML or load an .html file and get a PDF of the rendered page, with your markup and inline styles applied. Everything is rendered locally in your browser.",
         howTo: [
-          "Paste your HTML or upload an .html file.",
-          "Preview the rendered output.",
-          "Download the PDF.",
+          "Paste your HTML, or load an .html file.",
+          "Pick the paper size and page direction.",
+          "Select Convert to PDF, check the preview, then download.",
         ],
         faqs: [
           { q: "Does it support CSS?", a: "Inline styles and embedded <style> blocks are supported. External stylesheets referenced by URL may not load depending on their CORS settings." },
+          { q: "Can I select text in the PDF?", a: "No. Pages are saved as images of the rendered content, so text can't be selected or searched." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -206,9 +209,9 @@ export const pdfToolCategories: ToolCategory[] = [
         longDescription:
           "Turn Markdown notes, documentation, and READMEs into cleanly typeset PDFs. Headings, lists, code blocks, and tables are styled automatically — all rendered on your device.",
         howTo: [
-          "Paste Markdown or upload a .md file.",
-          "Check the live preview.",
-          "Download the styled PDF.",
+          "Paste Markdown, or load a .md file.",
+          "Pick the paper size and page direction.",
+          "Select Convert to PDF, check the preview, then download.",
         ],
         faqs: [
           { q: "Which Markdown syntax is supported?", a: "Standard Markdown plus common GitHub-flavored extensions such as tables, fenced code blocks, and task lists." },
@@ -220,7 +223,7 @@ export const pdfToolCategories: ToolCategory[] = [
       {
         href: "/pdf-converter",
         title: "Images to PDF",
-        description: "Combine images into PDF.",
+        description: "Turn photos into one PDF.",
         icon: FileText,
         color: "text-blue-500",
         bg: "bg-blue-100",
@@ -231,14 +234,15 @@ export const pdfToolCategories: ToolCategory[] = [
           "Combine JPG, PNG, and WEBP images into a single PDF free in your browser. Reorder pages before export — photos never leave your device.",
         keywords: ["jpg to pdf", "image to pdf", "png to pdf converter", "combine images into pdf", "photos to pdf"],
         longDescription:
-          "Merge multiple photos or scans into one polished PDF. Drag to reorder pages, then export — perfect for receipts, homework, and ID documents, processed entirely offline in your browser.",
+          "Turn photos, receipts or scans into one tidy PDF. Put the pages in order, choose the paper size, check the preview, then download. Your images are processed on this device and never uploaded.",
         howTo: [
-          "Drop one or more images (JPG, PNG, WEBP).",
-          "Drag thumbnails to set the page order.",
-          "Download the combined PDF.",
+          "Choose one or more images (JPG, PNG, WebP or iPhone photos).",
+          "Put the pages in order with the arrows and pick a paper size.",
+          "Check the preview and download your PDF.",
         ],
         faqs: [
-          { q: "How many images can I add?", a: "There's no hard limit — it depends on your device's memory. Dozens of typical photos work without issue." },
+          { q: "How many images can I add?", a: "There’s no set limit. Your device does the work, so dozens of photos are fine; very large batches take longer on older phones." },
+          { q: "Can I put several images on one page?", a: "Yes. Open Layout and margins, choose Several per page, then set how many images go in each row." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -247,7 +251,7 @@ export const pdfToolCategories: ToolCategory[] = [
       {
         href: "/scan-to-pdf",
         title: "Scan to PDF",
-        description: "Camera or photo scans.",
+        description: "Scan pages with your camera.",
         icon: Camera,
         color: "text-stone-600",
         bg: "bg-stone-100",
@@ -258,14 +262,15 @@ export const pdfToolCategories: ToolCategory[] = [
           "Scan documents to PDF with your camera or photos, free in your browser. Capture, adjust, and export — scans never leave your device.",
         keywords: ["scan to pdf", "document scanner online", "camera to pdf", "scan documents to pdf free"],
         longDescription:
-          "Use your device's camera to capture documents and export them as a PDF — no scanner hardware or app install needed. Captures are processed locally for complete privacy.",
+          "Scan paper documents with your phone or laptop camera and save them as one PDF. No scanner or app needed. Reorder, rotate or remove pages before you download; the photos stay on your device.",
         howTo: [
-          "Allow camera access or upload photos of your document.",
-          "Capture each page and review the previews.",
-          "Download all pages as a single PDF.",
+          "Open the camera, or upload photos of your pages.",
+          "Take a photo of each page, then tap Done.",
+          "Reorder or rotate pages, choose A4 or Letter, and download the PDF.",
         ],
         faqs: [
-          { q: "Does it work on mobile?", a: "Yes — it works great on phones, using the rear camera for sharp document captures." },
+          { q: "Does it work on my phone?", a: "Yes. It uses the back camera on phones and tablets. If the camera is blocked, allow it from the icon next to the web address, or upload photos instead." },
+          { q: "Can I fix a sideways or out-of-order page?", a: "Yes. Each page has a rotate button and arrows to move it earlier or later, and you can remove a page and undo it." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -292,14 +297,15 @@ export const pdfToolCategories: ToolCategory[] = [
           "Merge multiple PDF files into one document free in your browser. Drag to reorder, then download — files never leave your device.",
         keywords: ["merge pdf", "combine pdf files", "pdf merger free", "join pdf online", "merge pdf without upload"],
         longDescription:
-          "Combine contracts, invoices, chapters, or scans into a single PDF. Add as many files as you need, drag them into the right order, and merge — all locally, with zero uploads.",
+          "Combine contracts, invoices, chapters or scans into a single PDF. Add as many files as you need, put them in the right order, and merge, all on your device with zero uploads.",
         howTo: [
           "Drop two or more PDF files.",
-          "Drag files to arrange their order.",
-          "Click Merge and download the combined PDF.",
+          "Put them in order with the up and down arrows, or drag them on a computer.",
+          "Select Merge PDFs, check the preview, then download the merged PDF.",
         ],
         faqs: [
           { q: "Is there a file size limit?", a: "No fixed limit — merging happens in your browser's memory, so very large files are only constrained by your device." },
+          { q: "Can I merge password-protected PDFs?", a: "Not while they're locked. Open the file, save a copy without the password (printing to PDF works), and add that copy instead." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -321,12 +327,12 @@ export const pdfToolCategories: ToolCategory[] = [
         longDescription:
           "Pull out exactly the pages you need — a single page, a range, or several ranges at once. Splitting runs locally in your browser, so confidential documents stay confidential.",
         howTo: [
-          "Drop a PDF file.",
-          "Select the pages or ranges to extract.",
-          "Download the new PDF(s).",
+          "Drop a PDF to see all of its pages.",
+          "Pick pages by tapping them, type ranges like 1-3, 8, or split every page.",
+          "Select Split PDF, then download one file or all of them as a ZIP.",
         ],
         faqs: [
-          { q: "Can I extract multiple ranges at once?", a: "Yes — select any combination of individual pages and ranges and export them together or as separate files." },
+          { q: "Can I extract multiple ranges at once?", a: "Yes. Type ranges like 1-3, 6-9. Each range becomes its own PDF, or choose One PDF under Output options to keep them together." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -346,11 +352,11 @@ export const pdfToolCategories: ToolCategory[] = [
           "Rotate, reorder, or delete PDF pages free in your browser. Fix sideways scans in seconds — no uploads, no sign-up.",
         keywords: ["rotate pdf", "reorder pdf pages", "rearrange pdf", "rotate pdf pages free online"],
         longDescription:
-          "Fix upside-down scans, rotate individual pages, drag pages into a new order, or remove pages you don't need — with a live thumbnail view of your whole document.",
+          "Fix upside-down or sideways scans, turn single pages or all of them at once, move pages into a new order, or remove pages you don't need, with a thumbnail of every page.",
         howTo: [
-          "Drop a PDF file to see page thumbnails.",
-          "Rotate, drag to reorder, or delete pages.",
-          "Download the updated PDF.",
+          "Drop a PDF to see a thumbnail of every page.",
+          "Turn pages left or right, move them, or remove the ones you don't need.",
+          "Select Create updated PDF, check the preview, then download.",
         ],
         faqs: [
           { q: "Can I rotate just one page?", a: "Yes — rotation is per page, so you can fix a single sideways scan without touching the rest of the document." },
@@ -373,14 +379,14 @@ export const pdfToolCategories: ToolCategory[] = [
           "Add page numbers, headers, and footers to a PDF free in your browser. Choose position and style — no uploads required.",
         keywords: ["add page numbers to pdf", "pdf page numbers", "pdf header footer", "number pdf pages online free"],
         longDescription:
-          "Stamp professional page numbers, headers, or footers onto any PDF. Pick the position, format, and starting number — applied instantly on your device.",
+          "Add page numbers to any PDF, plus an optional header or footer line. Pick the position and the first number, and leave a cover page unnumbered if you need to. Everything happens on your device.",
         howTo: [
           "Drop a PDF file.",
-          "Choose position, format, and starting number.",
-          "Download the numbered PDF.",
+          "Choose where the numbers go and the first number.",
+          "Select Add page numbers, check the preview, then download.",
         ],
         faqs: [
-          { q: "Can I skip the first page?", a: "Yes — you can choose which page numbering starts on, which is handy for cover pages." },
+          { q: "Can I skip the first page?", a: "Yes. Under Cover page, choose Leave blank: page 1 gets no number and the count starts on page 2." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -407,14 +413,15 @@ export const pdfToolCategories: ToolCategory[] = [
           "Compress PDF files free in your browser and shrink them for email or upload limits. No server uploads — documents stay on your device.",
         keywords: ["compress pdf", "reduce pdf file size", "pdf compressor free", "shrink pdf online", "compress pdf without losing quality"],
         longDescription:
-          "Shrink oversized PDFs to fit email attachment and portal upload limits. Compression is performed locally, so you get smaller files without ever exposing their contents.",
+          "Shrink PDFs full of photos or scanned pages so they fit email and upload limits. The images inside are recompressed on your device; text and drawings are left as they are, so text-only PDFs won't get much smaller.",
         howTo: [
           "Drop a PDF file.",
-          "Pick a compression level.",
-          "Compare sizes and download the smaller PDF.",
+          "Choose Smallest file, Balanced or Best quality.",
+          "Select Compress PDF, compare the sizes, then download the smaller file.",
         ],
         faqs: [
-          { q: "Will text stay sharp?", a: "Yes — text and vector content are preserved; compression mainly optimizes embedded images." },
+          { q: "Will text stay sharp?", a: "Yes. Text, fonts and drawings are not touched; only photos and scanned images inside the PDF are recompressed." },
+          { q: "Why didn't my PDF get smaller?", a: "Only photos and scanned pages stored as JPEG images can be shrunk. PDFs that are mostly text, or whose images are already compressed, have little to gain. The tool tells you when this happens and won't hand you a bigger file without saying so." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -434,11 +441,11 @@ export const pdfToolCategories: ToolCategory[] = [
           "Convert PDF to editable Word (.docx) free in your browser. Extract text and structure — no uploads, no email required.",
         keywords: ["pdf to word", "pdf to docx", "convert pdf to word free", "pdf to word converter online"],
         longDescription:
-          "Turn read-only PDFs back into editable Word documents. Text and basic structure are extracted into a .docx file you can open in Word or Google Docs — all processed on your device.",
+          "Turn read-only PDFs back into editable Word documents. The text of each page is extracted into a .docx file you can open in Word or Google Docs, all on your device. Layout, images and tables are not carried over.",
         howTo: [
           "Drop a PDF file.",
-          "Text and structure are extracted automatically.",
-          "Download the .docx file.",
+          "Select Convert to Word. Each page's text is extracted on this device.",
+          "Download the .docx file and tidy the formatting.",
         ],
         faqs: [
           { q: "Does it work with scanned PDFs?", a: "It extracts embedded text. Scanned PDFs that are pure images have no text layer, so those pages can't be converted to editable text." },
@@ -460,7 +467,7 @@ export const imageToolCategories: ToolCategory[] = [
       {
         href: "/image-editor",
         title: "Image Editor",
-        description: "Crop, compress, resize.",
+        description: "Compress, resize or crop.",
         icon: ImageIcon,
         color: "text-primary",
         bg: "bg-primary/10",
@@ -471,15 +478,15 @@ export const imageToolCategories: ToolCategory[] = [
           "Compress, crop, and resize images free in your browser. Shrink photos up to 90% with no visible quality loss — no uploads, 100% private.",
         keywords: ["compress image", "image compressor", "resize image online", "crop image", "reduce image size free", "compress jpg", "compress png"],
         longDescription:
-          "Crop, resize, and radically compress images with a live before/after preview. Everything runs on your device, so photos stay private while shrinking enough for websites, forms, and email.",
+          "Make a photo smaller for an upload form, resize it to exact pixels, or crop it to a shape. Pick a size limit such as 100 KB or 200 KB and the editor does the rest, then compare before and after. Everything runs on your device, so your photos stay private.",
         howTo: [
-          "Drop an image or click Select Image.",
-          "Crop, resize, and set the compression level.",
-          "Compare before/after and download the result.",
+          "Choose an image, or paste one from your clipboard.",
+          "Pick what you need: Make it smaller, Resize or Crop.",
+          "Compare before and after, then download.",
         ],
         faqs: [
-          { q: "How much smaller will my image get?", a: "Typically 60–90% smaller depending on the source. The live preview lets you find the sweet spot between size and quality." },
-          { q: "Which formats are supported?", a: "JPEG, PNG, and WebP — you can also convert between them while compressing." },
+          { q: "How do I get my photo under 100 KB or 200 KB?", a: "Choose Make it smaller and pick the limit. The editor saves at your starting quality and, if the file is still too big, lowers the quality step by step until it fits. If it still can’t fit, make the image smaller under Resize and try again." },
+          { q: "Which formats are supported?", a: "You can open JPG, PNG, WebP, GIF and iPhone HEIC photos, and save as JPG, PNG or WebP. JPG is best for photos; PNG keeps transparency." },
           PRIVACY_FAQ,
         ],
         related: ["/batch-process", "/format-converter", "/compare"],
@@ -487,7 +494,7 @@ export const imageToolCategories: ToolCategory[] = [
       {
         href: "/batch-process",
         title: "Batch Processing",
-        description: "Process many images at once.",
+        description: "Compress many images at once.",
         icon: Layers,
         color: "text-blue-500",
         bg: "bg-blue-100",
@@ -498,14 +505,15 @@ export const imageToolCategories: ToolCategory[] = [
           "Compress and convert multiple images at once, free in your browser. Bulk resize and download as ZIP — no uploads, no limits.",
         keywords: ["batch image compressor", "compress multiple images", "bulk image resize", "batch convert images online free"],
         longDescription:
-          "Compress, resize, or convert dozens of images in one go and download everything as a ZIP. Ideal for product photos and galleries — processed in parallel on your device.",
+          "Compress, shrink or convert a whole set of images in one go. Choose the format and quality once, check each file’s new size, then download them one by one or all together as a ZIP. Processing happens on your device.",
         howTo: [
-          "Drop multiple images at once.",
-          "Set compression, size, or format options for the whole batch.",
-          "Download all results as a ZIP file.",
+          "Choose or drop all your images at once.",
+          "Pick the format, quality and, if you like, a maximum pixel size.",
+          "Download single files, or everything as a ZIP.",
         ],
         faqs: [
-          { q: "How many images can I process?", a: "There's no imposed limit — batches of 50+ typical photos work fine on most devices." },
+          { q: "How many images can I process?", a: "There’s no set limit. Your device does the work, so very large batches take longer on older phones." },
+          { q: "Can I change the settings and run it again?", a: "Yes. Your images stay in the list: change any setting and press Process again." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -521,7 +529,7 @@ export const imageToolCategories: ToolCategory[] = [
       {
         href: "/format-converter",
         title: "Format Converter",
-        description: "JPG, PNG, WEBP.",
+        description: "Convert JPG, PNG and WebP.",
         icon: Repeat,
         color: "text-emerald-500",
         bg: "bg-emerald-100",
@@ -532,14 +540,15 @@ export const imageToolCategories: ToolCategory[] = [
           "Convert images between JPG, PNG, and WebP free in your browser. Modernize photos to WebP or make PNGs email-friendly — no uploads.",
         keywords: ["webp converter", "png to jpg", "jpg to webp", "convert image format online free", "png to webp"],
         longDescription:
-          "Switch images between JPEG, PNG, and WebP in one click. Convert to WebP for faster websites or back to JPG/PNG for maximum compatibility — locally and instantly.",
+          "Convert an image between JPG, PNG and WebP. Use JPG to send photos anywhere, PNG to keep transparency, or WebP for smaller files on the web. iPhone HEIC photos open too. The conversion happens on your device.",
         howTo: [
-          "Drop an image in any common format.",
-          "Choose the target format and quality.",
-          "Download the converted image.",
+          "Choose an image in any common format, including iPhone HEIC.",
+          "Pick the format you need: JPG, PNG or WebP.",
+          "Compare the result and download it.",
         ],
         faqs: [
-          { q: "Why convert to WebP?", a: "WebP files are typically 25–35% smaller than JPEG at the same visual quality, which makes pages load faster." },
+          { q: "Why convert to WebP?", a: "WebP files are usually smaller than JPG or PNG at similar quality, so pages load faster. Some older programs can’t open them; choose JPG if you’re not sure." },
+          { q: "Will converting to JPG remove transparency?", a: "Yes. JPG has no transparency, so see-through areas become white. Choose PNG or WebP to keep them." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],
@@ -548,7 +557,7 @@ export const imageToolCategories: ToolCategory[] = [
       {
         href: "/compare",
         title: "Compare Slider",
-        description: "Before/after slider.",
+        description: "Compare two images.",
         icon: SlidersHorizontal,
         color: "text-purple-500",
         bg: "bg-purple-100",
@@ -559,14 +568,14 @@ export const imageToolCategories: ToolCategory[] = [
           "Compare two images side by side with an interactive before/after slider, free in your browser. Perfect for checking compression quality.",
         keywords: ["image compare slider", "before after image comparison", "compare two images online", "image quality comparison tool"],
         longDescription:
-          "Load two versions of an image and drag a slider to inspect the differences pixel by pixel. Great for verifying compression quality or comparing edits — no uploads involved.",
+          "Put an original and an edited image in one frame and drag the divider to see exactly what changed. Useful for checking compression quality before you send or publish. Both images stay on your device.",
         howTo: [
-          "Drop the original and the modified image.",
-          "Drag the slider to compare them.",
-          "Zoom in to inspect fine detail.",
+          "Add the original image.",
+          "Add the edited version, or choose both at once.",
+          "Drag the divider, or use the arrow keys, to compare.",
         ],
         faqs: [
-          { q: "Do both images need the same size?", a: "They're aligned automatically, but images with matching dimensions give the most accurate comparison." },
+          { q: "Do both images need the same size?", a: "No. Both are fitted inside the same frame, but images with the same shape line up best." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],

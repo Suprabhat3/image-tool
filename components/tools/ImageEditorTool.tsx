@@ -1,117 +1,201 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import Dropzone from "@/components/Dropzone";
-import ImageEditor from "@/components/ImageEditor";
+import React, { useCallback, useEffect, useState } from "react";
+import { Check, Loader2 } from "lucide-react";
+import FileDrop from "@/components/ui/FileDrop";
+import { Folder } from "@/components/ui/Folder";
+import { InlineAlert } from "@/components/ui/Feedback";
+import ImageEditor, {
+  deriveEditor,
+  initialSettings,
+  type EditorSettings,
+  type ImageSource,
+} from "@/components/ImageEditor";
 import BeforeAfterPreview from "@/components/BeforeAfterPreview";
-import * as Tooltip from "@radix-ui/react-tooltip";
-import { Sparkles } from "lucide-react";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { takeHandoff } from "@/lib/handoff";
+import { cn } from "@/lib/cn";
+import { toast } from "@/components/Toaster";
+import { formatBytes } from "@/utils/files";
+import type { ImageEditorPreset } from "@/lib/presets";
 
-const FIRST_TIME_TOOLTIP_KEY = "image-tool:first-time-tooltip-seen";
+type Step = "choose" | "adjust" | "done";
 
-export default function ImageEditorTool() {
-  const [originalFile, setOriginalFile] = useState<File | null>(null);
-  const [processedFile, setProcessedFile] = useState<File | null>(null);
-  const [step, setStep] = useState<"upload" | "edit" | "preview">("upload");
-  const [showFirstTimeTooltip, setShowFirstTimeTooltip] = useState(false);
+const STEPS: { key: Step; label: string }[] = [
+  { key: "choose", label: "Choose" },
+  { key: "adjust", label: "Adjust" },
+  { key: "done", label: "Download" },
+];
 
+function StepIndicator({ step }: { step: Step }) {
+  const current = STEPS.findIndex((s) => s.key === step);
+  return (
+    <ol aria-label="Steps" className="mb-5 flex items-center gap-2 text-sm sm:gap-3">
+      {STEPS.map((s, i) => {
+        const done = i < current;
+        const now = i === current;
+        return (
+          <li key={s.key} aria-current={now ? "step" : undefined} className="flex items-center gap-2 sm:gap-3">
+            {i > 0 && <span aria-hidden className={cn("h-px w-4 sm:w-8", done || now ? "bg-ink" : "bg-rule")} />}
+            <span
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-full border font-type text-xs font-bold tabular",
+                now && "border-ink bg-ink text-white",
+                done && "border-image bg-image text-white",
+                !now && !done && "border-rule-strong text-ink-3",
+              )}
+            >
+              {done ? <Check aria-hidden className="size-3.5" /> : i + 1}
+              {done && <span className="sr-only">Done:</span>}
+            </span>
+            <span className={cn("font-semibold", now ? "text-ink" : "text-ink-3")}>{s.label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function presetHint(preset?: ImageEditorPreset): string | undefined {
+  if (!preset) return undefined;
+  const parts: string[] = [];
+  if (preset.targetKB) parts.push(`under ${preset.targetKB >= 1024 ? `${preset.targetKB / 1024} MB` : `${preset.targetKB} KB`}`);
+  if (preset.width && preset.height) parts.push(`${preset.width} × ${preset.height} px`);
+  else if (preset.width) parts.push(`${preset.width} px wide`);
+  else if (preset.height) parts.push(`${preset.height} px tall`);
+  if (!parts.length) return undefined;
+  return `Set to ${parts.join(", ")}. You can change this on the next step.`;
+}
+
+function outputName(original: File, processed: File, s: EditorSettings, src: ImageSource) {
+  const base = original.name.replace(/\.[^/.]+$/, "") || "image";
+  const ext = processed.type === "image/png" ? "png" : processed.type === "image/webp" ? "webp" : "jpg";
+  const d = deriveEditor(s, src);
+  const tag = d.resizeActive ? `${s.width}x${s.height}` : d.cropActive ? "cropped" : "compressed";
+  return `${base}-${tag}.${ext}`;
+}
+
+export default function ImageEditorTool({ preset }: { preset?: ImageEditorPreset } = {}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [source, setSource] = useState<ImageSource | null>(null);
+  const [settings, setSettings] = useState<EditorSettings | null>(null);
+  const [result, setResult] = useState<File | null>(null);
+  const [step, setStep] = useState<Step>("choose");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useUnsavedChanges(!!file);
+
+  const loadFile = useCallback(
+    (f: File) => {
+      setLoading(true);
+      setLoadError(null);
+      const url = URL.createObjectURL(f);
+      const img = new Image();
+      img.onload = () => {
+        const src = { url, width: img.naturalWidth, height: img.naturalHeight };
+        setFile(f);
+        setSource(src);
+        setSettings(initialSettings(preset, f, src));
+        setResult(null);
+        setStep("adjust");
+        setLoading(false);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        const msg = `We couldn’t open “${f.name}”. It may be damaged or in a format this browser can’t show. Try a JPG or PNG.`;
+        setLoadError(msg);
+        toast(msg, "error");
+        setLoading(false);
+      };
+      img.src = url;
+    },
+    [preset],
+  );
+
+  // Files handed over from another page (e.g. the homepage drop area).
   useEffect(() => {
-    const hasSeenTooltip = localStorage.getItem(FIRST_TIME_TOOLTIP_KEY) === "1";
-    if (!hasSeenTooltip) {
-      setShowFirstTimeTooltip(true);
-    }
+    const waiting = takeHandoff("/image-editor");
+    if (waiting[0]) loadFile(waiting[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const dismissFirstTimeTooltip = () => {
-    localStorage.setItem(FIRST_TIME_TOOLTIP_KEY, "1");
-    setShowFirstTimeTooltip(false);
+  // Release the preview URL when leaving the page.
+  useEffect(() => () => {
+    if (source) URL.revokeObjectURL(source.url);
+  }, [source]);
+
+  const patch = useCallback((p: Partial<EditorSettings>) => setSettings((prev) => (prev ? { ...prev, ...p } : prev)), []);
+
+  const startOver = () => {
+    setFile(null);
+    setSettings(null);
+    setResult(null);
+    setSource(null);
+    setStep("choose");
   };
 
-  const handleImageSelect = (file: File) => {
-    dismissFirstTimeTooltip();
-    setOriginalFile(file);
-    setStep("edit");
-  };
-
-  const handleProcess = (original: File, processed: File) => {
-    setProcessedFile(processed);
-    setStep("preview");
-  };
-
-  const handleCancel = () => {
-    setOriginalFile(null);
-    setProcessedFile(null);
-    setStep("upload");
-  };
+  const missedTarget =
+    result && settings && source && deriveEditor(settings, source).useLimit && result.size > settings.targetKB * 1024;
 
   return (
-    <div className="w-full">
-      {step === "upload" && (
-        <Tooltip.Provider delayDuration={100}>
-          <section className="w-full max-w-4xl mx-auto flex justify-center">
-            <div className="w-full flex flex-col gap-6 animate-fade-in-up">
-              <Tooltip.Root
-                open={step === "upload" && showFirstTimeTooltip}
-                onOpenChange={(open) => {
-                  if (!open) {
-                    dismissFirstTimeTooltip();
-                  }
-                }}
-              >
-                <Tooltip.Trigger asChild>
-                  <div className="p-2 bg-white/30 backdrop-blur-xl rounded-[2.5rem] shadow-2xl border border-white/50">
-                    <Dropzone onImageSelect={handleImageSelect} />
-                  </div>
-                </Tooltip.Trigger>
-                <Tooltip.Portal>
-                  <Tooltip.Content
-                    side="top"
-                    align="center"
-                    sideOffset={14}
-                    className="z-50 max-w-xs sm:max-w-sm rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-xl border border-white/20"
-                  >
-                    First time here? Start by dropping an image or clicking
-                    Select Image.
-                    <Tooltip.Arrow className="fill-foreground" />
-                  </Tooltip.Content>
-                </Tooltip.Portal>
-              </Tooltip.Root>
-              <p className="text-center text-secondary-foreground/60 text-sm font-semibold flex items-center justify-center gap-2">
-                <Sparkles className="w-4 h-4" /> Drop a massive image above to
-                see the magic
-              </p>
+    <Folder tab="Image editor" drawer="image">
+      <StepIndicator step={step} />
+
+      {step === "choose" && (
+        <div className="space-y-3">
+          {loading ? (
+            <div role="status" className="flex h-56 items-center justify-center gap-2 text-ink-2">
+              <Loader2 aria-hidden className="size-5 animate-spin" /> Opening your image…
             </div>
-          </section>
-        </Tooltip.Provider>
+          ) : (
+            <FileDrop
+              accept={["image"]}
+              onFiles={(files) => files[0] && loadFile(files[0])}
+              hint={presetHint(preset) ?? "JPG, PNG, WebP, GIF or iPhone HEIC photos"}
+              buttonLabel="Choose an image"
+              allowPaste
+            />
+          )}
+          {loadError && <InlineAlert title="That image didn’t open">{loadError}</InlineAlert>}
+        </div>
       )}
 
-      {step === "edit" && originalFile && (
-        <section className="w-full max-w-6xl mx-auto flex flex-col gap-6 animate-fade-in-up">
-          <div className="text-center mb-4">
-            <h2 className="text-3xl font-bold text-foreground">
-              Perfect your Image
-            </h2>
-            <p className="text-secondary-foreground font-medium">
-              Use the tools below to crop and set compression levels.
-            </p>
-          </div>
-          <ImageEditor
-            file={originalFile}
-            onProcess={handleProcess}
-            onCancel={handleCancel}
-          />
-        </section>
+      {step === "adjust" && file && source && settings && (
+        <ImageEditor
+          file={file}
+          source={source}
+          settings={settings}
+          onChange={patch}
+          onProcess={(out) => {
+            setResult(out);
+            setStep("done");
+          }}
+          onStartOver={startOver}
+        />
       )}
 
-      {step === "preview" && originalFile && processedFile && (
-        <section className="w-full max-w-6xl mx-auto animate-fade-in-up">
-          <BeforeAfterPreview
-            original={originalFile}
-            processed={processedFile}
-            onReset={handleCancel}
-          />
-        </section>
+      {step === "done" && file && result && settings && source && (
+        <BeforeAfterPreview
+          bare
+          original={file}
+          processed={result}
+          downloadName={outputName(file, result, settings, source)}
+          onAdjust={() => setStep("adjust")}
+          onStartOver={startOver}
+          note={
+            missedTarget ? (
+              <InlineAlert
+                tone="info"
+                title={`Still over ${formatBytes(settings.targetKB * 1024)}`}
+              >
+                Quality is already as low as it goes at this pixel size. Use Adjust settings below to make the image
+                smaller (try Half size), or save as JPG or WebP.
+              </InlineAlert>
+            ) : undefined
+          }
+        />
       )}
-    </div>
+    </Folder>
   );
 }

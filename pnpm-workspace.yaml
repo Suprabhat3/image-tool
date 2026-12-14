@@ -1,3 +1,5 @@
+strictDepBuilds: false
 ignoredBuiltDependencies:
+  - core-js
   - sharp
   - unrs-resolver

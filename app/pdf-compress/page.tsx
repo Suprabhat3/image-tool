@@ -6,7 +6,7 @@ export const metadata = buildToolMetadata("/pdf-compress");
 
 export default function PdfCompressPage() {
   return (
-    <ToolPageLayout href="/pdf-compress" maxWidth="2xl">
+    <ToolPageLayout href="/pdf-compress">
       <PdfCompressor />
     </ToolPageLayout>
   );

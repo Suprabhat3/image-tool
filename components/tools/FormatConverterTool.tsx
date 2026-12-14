@@ -1,95 +1,214 @@
 "use client";
 
-import { toast } from "@/components/Toaster";
-import React, { useEffect, useRef, useState } from "react";
-import { UploadCloud, Download, RefreshCcw, Repeat } from "lucide-react";
-import { convertImageFormat, IMAGE_FORMATS } from "@/utils/imageProcessor";
-import { downloadFile, formatBytes } from "@/utils/download";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Download, Loader2, Repeat } from "lucide-react";
+import FileDrop from "@/components/ui/FileDrop";
+import { Folder } from "@/components/ui/Folder";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Segmented } from "@/components/ui/Controls";
+import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
+import ResultCard from "@/components/ui/ResultCard";
 import CompareSlider from "@/components/CompareSlider";
+import { useObjectUrl } from "@/hooks/useObjectUrl";
+import { toast } from "@/components/Toaster";
+import { convertImageFormat } from "@/utils/imageProcessor";
+import { formatBytes } from "@/utils/files";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { takeHandoff } from "@/lib/handoff";
+import type { FormatConverterPreset } from "@/lib/presets";
 
-export default function FormatConverterTool() {
+type Target = "image/jpeg" | "image/png" | "image/webp";
+
+const NAMES: Record<string, string> = {
+  "image/jpeg": "JPG",
+  "image/png": "PNG",
+  "image/webp": "WebP",
+  "image/gif": "GIF",
+  "image/bmp": "BMP",
+  "image/avif": "AVIF",
+};
+
+function sourceName(file: File) {
+  return NAMES[file.type] ?? (file.name.split(".").pop() || "image").toUpperCase();
+}
+
+export default function FormatConverterTool({ preset }: { preset?: FormatConverterPreset } = {}) {
   const [file, setFile] = useState<File | null>(null);
-  const [targetFormat, setTargetFormat] = useState("image/webp");
+  const [target, setTarget] = useState<Target>(preset?.to ?? "image/webp");
   const [isProcessing, setIsProcessing] = useState(false);
   const [result, setResult] = useState<File | null>(null);
-  const [originalUrl, setOriginalUrl] = useState("");
-  const [resultUrl, setResultUrl] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useUnsavedChanges(!!file);
+
+  const pick = (f: File) => {
+    setFile(f);
+    setResult(null);
+    setError(null);
+    // Don't offer "convert to the same format" by default.
+    if (!preset?.to && f.type === target) setTarget(target === "image/jpeg" ? "image/webp" : "image/jpeg");
+  };
 
   useEffect(() => {
-    return () => {
-      if (originalUrl) URL.revokeObjectURL(originalUrl);
-      if (resultUrl) URL.revokeObjectURL(resultUrl);
-    };
-  }, [originalUrl, resultUrl]);
+    const waiting = takeHandoff("/format-converter");
+    if (waiting[0]) pick(waiting[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const thumb = useObjectUrl(file);
+  const resultUrl = useObjectUrl(result);
 
   const handleConvert = async () => {
     if (!file) return;
     setIsProcessing(true);
+    setError(null);
     try {
-      const out = await convertImageFormat(file, targetFormat);
-      setResult(out);
-      setOriginalUrl(URL.createObjectURL(file));
-      setResultUrl(URL.createObjectURL(out));
+      setResult(await convertImageFormat(file, target));
     } catch {
-      toast("Conversion failed.");
+      const msg = `We couldn’t convert “${file.name}”. The file may be damaged, or this browser can’t save ${NAMES[target]}. Try another format.`;
+      setError(msg);
+      toast(msg, "error");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  if (result && originalUrl && resultUrl) {
-    return (
-      <div className="w-full max-w-3xl mx-auto space-y-6">
-        <CompareSlider beforeUrl={originalUrl} afterUrl={resultUrl} />
-        <div className="bg-white/50 backdrop-blur-xl border border-white/50 rounded-3xl p-6 shadow-xl flex justify-between items-center">
-          <div className="text-sm">
-            <p>{file?.name} → {result.name}</p>
-            <p className="text-secondary-foreground">{formatBytes(file!.size)} → {formatBytes(result.size)}</p>
-          </div>
-          <button onClick={() => downloadFile(result)} className="py-3 px-6 rounded-xl font-bold text-white bg-primary flex items-center gap-2">
-            <Download className="w-5 h-5" /> Download
-          </button>
-        </div>
-        <button onClick={() => { setResult(null); setFile(null); }} className="w-full text-sm text-primary">Convert another</button>
-      </div>
-    );
-  }
+  const startOver = () => {
+    setFile(null);
+    setResult(null);
+    setError(null);
+  };
+
+  const fromLabel = file ? sourceName(file) : preset?.from;
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-6">
-      {!file ? (
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-          onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragging(false);
-            const dropped = e.dataTransfer.files?.[0];
-            if (dropped && dropped.type.startsWith("image/")) setFile(dropped);
-          }}
-          className={`w-full p-10 border-3 border-dashed rounded-3xl cursor-pointer flex flex-col items-center gap-4 transition-colors ${isDragging ? "border-primary bg-primary/10" : "border-primary/30 bg-white/30"}`}
-        >
-          <UploadCloud className="w-10 h-10 text-primary" />
-          <p className="font-bold">Select or drop an image to convert</p>
-          <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} />
-        </div>
-      ) : (
-        <div className="bg-white/50 backdrop-blur-xl border border-white/50 rounded-3xl p-6 shadow-xl space-y-4">
-          <p className="font-medium truncate">{file.name}</p>
-          <select value={targetFormat} onChange={(e) => setTargetFormat(e.target.value)} className="w-full px-3 py-2 rounded-xl border">
-            {IMAGE_FORMATS.map((f) => (
-              <option key={f.value} value={f.value}>Convert to {f.label}</option>
-            ))}
-          </select>
-          <button onClick={handleConvert} disabled={isProcessing} className="w-full py-4 rounded-xl font-bold text-white bg-primary disabled:opacity-50 flex items-center justify-center gap-2">
-            {isProcessing ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <Repeat className="w-5 h-5" />}
-            Convert
-          </button>
+    <Folder tab="Format converter" drawer="image">
+      {!file && (
+        <div className="space-y-3">
+          <FileDrop
+            accept={["image"]}
+            onFiles={(files) => files[0] && pick(files[0])}
+            title={preset?.from ? `Drop your ${preset.from} image here` : undefined}
+            hint={
+              preset?.to
+                ? `It will be converted to ${NAMES[preset.to]}. You can pick another format next.`
+                : "JPG, PNG, WebP, GIF or iPhone HEIC photos"
+            }
+            buttonLabel="Choose an image"
+            allowPaste
+          />
+          <p className="text-sm text-ink-3">
+            Converting many images? Use{" "}
+            <Link href="/batch-process" className="font-semibold text-ink underline">
+              Batch processing
+            </Link>
+            .
+          </p>
         </div>
       )}
-    </div>
+
+      {file && !result && (
+        <div className="space-y-6">
+          <div className="flex items-center gap-4 border-y border-rule py-3">
+            {thumb && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={thumb} alt="" className="size-14 shrink-0 rounded-sm border border-rule bg-paper object-cover" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-type text-sm font-bold text-ink" title={file.name}>
+                {file.name}
+              </p>
+              <p className="font-type text-sm text-ink-3 tabular">
+                {fromLabel} · {formatBytes(file.size)}
+              </p>
+            </div>
+            <ConfirmAction
+              label="Change image"
+              confirmLabel="Change"
+              question="Pick a different image?"
+              onConfirm={startOver}
+              skipConfirm
+              size="sm"
+            />
+          </div>
+
+          <div className="flex items-center gap-3 text-base font-bold text-ink" aria-hidden>
+            <span className="rounded-sm border border-rule-strong px-2 py-0.5 font-type">{fromLabel}</span>
+            <ArrowRight className="size-5 text-ink-3" />
+            <span className="rounded-sm bg-image px-2 py-0.5 font-type text-white">{NAMES[target]}</span>
+          </div>
+
+          <Segmented<Target>
+            label="Convert to"
+            value={target}
+            onChange={setTarget}
+            columns={3}
+            options={[
+              { value: "image/jpeg", label: "JPG", description: "Best for photos, opens everywhere" },
+              { value: "image/png", label: "PNG", description: "Keeps transparency, larger file" },
+              { value: "image/webp", label: "WebP", description: "Small, works in modern browsers" },
+            ]}
+            help={
+              target === file.type
+                ? `This image is already ${NAMES[target]}. Converting will simply save a fresh copy.`
+                : target === "image/jpeg" && file.type !== "image/jpeg"
+                  ? "JPG has no transparency: any see-through areas become white."
+                  : undefined
+            }
+          />
+
+          {error && <InlineAlert title="Conversion failed">{error}</InlineAlert>}
+
+          <Button size="lg" onClick={handleConvert} disabled={isProcessing} className="w-full sm:w-auto">
+            {isProcessing ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Repeat aria-hidden className="size-5" />}
+            {isProcessing ? "Converting…" : `Convert to ${NAMES[target]}`}
+          </Button>
+        </div>
+      )}
+
+      {file && result && (
+        <ResultCard
+          bare
+          title={`Converted to ${NAMES[result.type] ?? NAMES[target]}`}
+          before={file.size}
+          after={result.size}
+          summary={
+            result.size > file.size
+              ? `${NAMES[result.type]} files are often larger than ${fromLabel} for this kind of image. The picture itself is unchanged.`
+              : undefined
+          }
+          primary={
+            resultUrl ? (
+              <ButtonLink href={resultUrl} download={result.name} size="lg">
+                <Download aria-hidden className="size-5" />
+                Download {NAMES[result.type] ?? "image"} · {formatBytes(result.size)}
+              </ButtonLink>
+            ) : (
+              <Button size="lg" disabled>
+                Preparing download…
+              </Button>
+            )
+          }
+          secondary={
+            <>
+              <Button variant="secondary" onClick={() => setResult(null)}>
+                Pick another format
+              </Button>
+              <ConfirmAction
+                label="Start over"
+                confirmLabel="Discard image"
+                question="Your image and result will be cleared."
+                onConfirm={startOver}
+              />
+            </>
+          }
+        >
+          {thumb && resultUrl && (
+            <CompareSlider beforeUrl={thumb} afterUrl={resultUrl} beforeLabel="Original" afterLabel="Result" />
+          )}
+        </ResultCard>
+      )}
+    </Folder>
   );
 }

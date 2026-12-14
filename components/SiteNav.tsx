@@ -1,242 +1,260 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Menu,
-  X,
-  FileText,
-  Image as ImageIcon,
-  LayoutGrid,
-  ChevronDown,
-  ArrowRight,
-} from "lucide-react";
-import { imageTools, pdfTools, type ToolCard } from "@/lib/tools-config";
+import { Search } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { Logo } from "@/components/ui/Logo";
+import { usePlatform } from "@/hooks/usePlatform";
+import CommandPalette from "@/components/site/CommandPalette";
+import { DRAWERS, type DrawerKey } from "@/components/site/catalog";
 
-const categories = [
-  {
-    key: "image",
-    label: "Image",
-    href: "/image-tools",
-    viewAllLabel: "All Image Tools",
-    icon: ImageIcon,
-    tools: imageTools,
-  },
-  {
-    key: "pdf",
-    label: "PDF",
-    href: "/pdf-tools",
-    viewAllLabel: "All PDF Tools",
-    icon: FileText,
-    tools: pdfTools.slice(0, 6),
-  },
-];
-
-const simpleLinks = [
+const PAGES = [
+  { href: "/tools", label: "All tools" },
   { href: "/features", label: "Features" },
   { href: "/faq", label: "FAQ" },
+  { href: "/privacy", label: "Privacy" },
 ];
 
-function DropdownToolLink({ tool, onNavigate }: { tool: ToolCard; onNavigate: () => void }) {
-  return (
-    <Link
-      href={tool.href}
-      onClick={onNavigate}
-      className="flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-primary/5 transition-colors"
-    >
-      <div className={`w-8 h-8 ${tool.bg} rounded-lg flex items-center justify-center shrink-0`}>
-        <tool.icon className={`w-4 h-4 ${tool.color}`} />
-      </div>
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-foreground leading-tight">{tool.title}</p>
-        <p className="text-xs text-secondary-foreground truncate">{tool.description}</p>
-      </div>
-    </Link>
-  );
-}
+const DRAWER_TABS: { key: DrawerKey; tone: string }[] = [
+  { key: "image", tone: "bg-image text-white hover:bg-[#245739]" },
+  { key: "pdf", tone: "bg-pdf text-white hover:bg-[#1c4177]" },
+];
 
+const menuTone: Record<DrawerKey, string> = {
+  image: "bg-image text-white",
+  pdf: "bg-pdf text-white",
+};
+
+/**
+ * Slim ink bar: wordmark, the Image and PDF drawer tabs, other pages, and
+ * tool search (Ctrl K / ⌘ K). On narrow screens a "Menu" button opens a
+ * native popover listing every tool, so Esc and tapping outside just work.
+ */
 export default function SiteNav() {
-  const [open, setOpen] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const pathname = usePathname();
-  const navRef = useRef<HTMLElement>(null);
+  const { modKey, isTouch, ready } = usePlatform();
+  const paletteRef = useRef<HTMLDialogElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  /** null until checked; false on browsers without the Popover API (then React shows/hides the menu). */
+  const [popoverSupport, setPopoverSupport] = useState<boolean | null>(null);
+  const menuId = "site-menu";
 
-  // Close menus on outside click and on route change.
-  useEffect(() => {
-    setOpen(false);
-    setOpenDropdown(null);
-  }, [pathname]);
+  const isCurrent = (href: string) => pathname === href;
+  const toolCategory = Object.values(DRAWERS).find((d) => d.tools.some((t) => t.href === pathname))?.key;
+  /** The drawer tab stays "open" on its hub and on every tool inside it. */
+  const inDrawer = (key: DrawerKey) => pathname === DRAWERS[key].href || toolCategory === key;
 
+  const openPalette = useCallback(() => {
+    const dialog = paletteRef.current;
+    if (!dialog || dialog.open) return;
+    if (popoverSupport && menuRef.current?.matches(":popover-open")) menuRef.current.hidePopover();
+    if (popoverSupport === false) setMenuOpen(false);
+    dialog.showModal();
+    dialog.querySelector<HTMLInputElement>("input[role=combobox]")?.focus();
+  }, [popoverSupport]);
+
+  // Ctrl K / ⌘ K opens tool search from anywhere.
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        setOpenDropdown(null);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openPalette();
       }
     };
-    document.addEventListener("click", handleClick);
-    return () => document.removeEventListener("click", handleClick);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openPalette]);
+
+  // Track the menu popover so the button can say "Close".
+  useEffect(() => {
+    const menu = menuRef.current;
+    const supported = Object.hasOwn(HTMLElement.prototype, "popover");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time feature detection on the client
+    setPopoverSupport(supported);
+    if (!menu || !supported) return;
+    const onToggle = (e: Event) => setMenuOpen((e as ToggleEvent).newState === "open");
+    menu.addEventListener("toggle", onToggle);
+    return () => menu.removeEventListener("toggle", onToggle);
   }, []);
 
-  const isActive = (href: string) => {
-    if (href === "/") return pathname === "/";
-    return pathname === href || pathname.startsWith(href + "/");
-  };
+  // Close the menu after following one of its links.
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (popoverSupport && menu?.matches(":popover-open")) menu.hidePopover();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- closing the fallback menu on navigation
+    if (popoverSupport === false) setMenuOpen(false);
+  }, [pathname, popoverSupport]);
 
-  const isCategoryActive = (category: (typeof categories)[number]) =>
-    isActive(category.href) || category.tools.some((t) => isActive(t.href));
-
-  const closeAll = () => {
-    setOpen(false);
-    setOpenDropdown(null);
-  };
+  const shortcut = ready && !isTouch ? `${modKey} K` : null;
 
   return (
-    <nav
-      ref={navRef}
-      className="relative z-30 w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-5 flex justify-between items-center"
-    >
-      <Link href="/" className="flex items-center gap-2 shrink-0 hover:opacity-80 transition-opacity">
-        <img src="/image-logo.png" alt="TinyTools — free online image and PDF tools" className="h-8 sm:h-9 w-auto" />
-      </Link>
-
-      <div className="hidden md:flex items-center gap-1 lg:gap-2">
+    <header className="sticky top-0 z-50 bg-ink text-white">
+      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
         <Link
-          href="/tools"
-          aria-current={isActive("/tools") ? "page" : undefined}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
-            isActive("/tools")
-              ? "bg-primary/10 text-primary"
-              : "text-secondary-foreground hover:text-primary hover:bg-primary/5"
-          }`}
+          href="/"
+          aria-current={pathname === "/" ? "page" : undefined}
+          className="target -ml-1 flex shrink-0 items-center rounded-md px-1 focus-visible:outline-marker"
         >
-          <LayoutGrid className="w-3.5 h-3.5" /> All Tools
+          <Logo tone="light" />
+          <span className="sr-only"> home</span>
         </Link>
 
-        {categories.map((category) => {
-          const active = isCategoryActive(category);
-          const expanded = openDropdown === category.key;
-          return (
-            <div key={category.key} className="relative">
-              <button
-                type="button"
-                aria-expanded={expanded}
-                aria-haspopup="menu"
-                onClick={() => setOpenDropdown(expanded ? null : category.key)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
-                  active || expanded
-                    ? "bg-primary/10 text-primary"
-                    : "text-secondary-foreground hover:text-primary hover:bg-primary/5"
-                }`}
+        <nav aria-label="Main" className="hidden h-full items-end gap-1 self-stretch md:ml-4 md:flex">
+          {DRAWER_TABS.map(({ key, tone }) => {
+            const drawer = DRAWERS[key];
+            const current = isCurrent(drawer.href);
+            const open = inDrawer(key);
+            return (
+              <Link
+                key={key}
+                href={drawer.href}
+                aria-current={current ? "page" : undefined}
+                className={cn(
+                  "relative flex items-center gap-2 rounded-t-[9px] px-4 font-semibold transition-[height,background-color] duration-150 focus-visible:outline-marker",
+                  // An open drawer's tab rises and joins the paper below it.
+                  open ? "h-11 bg-paper text-ink" : cn("h-9", tone),
+                )}
               >
-                <category.icon className="w-3.5 h-3.5" />
-                {category.label}
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
-              </button>
-
-              {expanded && (
-                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-80 bg-white/95 backdrop-blur-xl border border-white/50 rounded-2xl shadow-xl p-2">
-                  {category.tools.map((tool) => (
-                    <DropdownToolLink key={tool.href} tool={tool} onNavigate={closeAll} />
-                  ))}
-                  <Link
-                    href={category.href}
-                    onClick={closeAll}
-                    className="flex items-center justify-between px-3 py-2.5 mt-1 rounded-xl bg-primary/5 text-primary text-sm font-bold hover:bg-primary/10 transition-colors"
-                  >
-                    {category.viewAllLabel} <ArrowRight className="w-4 h-4" />
-                  </Link>
-                </div>
+                <span
+                  aria-hidden="true"
+                  className={cn("size-2 rounded-full", open ? (key === "image" ? "bg-image" : "bg-pdf") : "bg-white/70")}
+                />
+                {drawer.label}
+              </Link>
+            );
+          })}
+          <span aria-hidden="true" className="mx-2 mb-3 h-5 w-px bg-white/25" />
+          {PAGES.map((page) => (
+            <Link
+              key={page.href}
+              href={page.href}
+              aria-current={isCurrent(page.href) ? "page" : undefined}
+              className={cn(
+                "mb-1.5 flex h-9 items-center rounded-md px-2.5 text-sm font-medium text-white/80 hover:text-white focus-visible:outline-marker lg:px-3",
+                "aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[6px]",
+                page.href === "/privacy" && "hidden lg:flex",
               )}
-            </div>
-          );
-        })}
+            >
+              {page.label}
+            </Link>
+          ))}
+        </nav>
 
-        {simpleLinks.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            aria-current={isActive(link.href) ? "page" : undefined}
-            className={`px-3 py-2 rounded-xl text-sm font-semibold transition-colors ${
-              isActive(link.href)
-                ? "bg-primary/10 text-primary"
-                : "text-secondary-foreground hover:text-primary hover:bg-primary/5"
-            }`}
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={openPalette}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            className="target inline-flex h-9 items-center gap-2 rounded-md border border-white/25 px-3 text-sm font-semibold text-white hover:border-white/60 hover:bg-white/10 focus-visible:outline-marker"
           >
-            {link.label}
-          </Link>
-        ))}
+            <Search aria-hidden className="size-4" />
+            <span>
+              Search<span className="hidden lg:inline"> tools</span>
+            </span>
+            {shortcut && (
+              <kbd className="hidden rounded-sm border border-white/25 px-1.5 py-px font-sans text-xs font-medium text-white/75 sm:inline">
+                {shortcut}
+              </kbd>
+            )}
+          </button>
+          <button
+            type="button"
+            popoverTarget={menuId}
+            aria-expanded={popoverSupport === false ? menuOpen : undefined}
+            onClick={popoverSupport === false ? () => setMenuOpen((o) => !o) : undefined}
+            className="target inline-flex h-9 items-center rounded-md bg-white px-3 text-sm font-bold text-ink hover:bg-paper focus-visible:outline-marker md:hidden"
+          >
+            {menuOpen ? "Close" : "Menu"}
+          </button>
+        </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="md:hidden p-2 rounded-xl border border-gray-200 bg-white/60 text-foreground"
-        aria-label="Toggle menu"
-        aria-expanded={open}
+      {/* Narrow screens: every tool, grouped by drawer. Native popover = Esc and tap-outside close it. */}
+      <nav
+        ref={menuRef}
+        id={menuId}
+        popover="auto"
+        hidden={popoverSupport === true ? undefined : !menuOpen}
+        aria-label="Site menu"
+        className={cn(
+          "fixed inset-x-0 top-14 bottom-auto z-50 m-0 max-h-[calc(100dvh-3.5rem)] w-full max-w-none overflow-y-auto overscroll-contain",
+          "border-0 border-b border-rule-strong bg-paper p-0 text-ink shadow-lift",
+        )}
       >
-        {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-      </button>
-
-      {open && (
-        <div className="absolute top-full left-4 right-4 mt-2 md:hidden bg-white/95 backdrop-blur-xl border border-white/50 rounded-2xl shadow-xl p-3 flex flex-col gap-1 max-h-[70vh] overflow-y-auto">
-          <Link
-            href="/tools"
-            onClick={closeAll}
-            className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold ${
-              isActive("/tools") ? "bg-primary/10 text-primary" : "text-secondary-foreground"
-            }`}
+        <div className="mx-auto flex max-w-xl flex-col gap-6 px-4 pt-4 pb-8">
+          <button
+            type="button"
+            onClick={openPalette}
+            className="target flex h-12 w-full items-center gap-2 rounded-md border border-rule-strong bg-card px-3 text-left text-ink-3"
           >
-            <LayoutGrid className="w-4 h-4" /> All Tools
-          </Link>
+            <Search aria-hidden className="size-4 text-ink-2" />
+            Find a tool…
+          </button>
 
-          {categories.map((category) => (
-            <div key={category.key} className="border-t border-gray-100 pt-2 mt-1">
-              <Link
-                href={category.href}
-                onClick={closeAll}
-                className="flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wide text-secondary-foreground/70 hover:text-primary"
-              >
-                <category.icon className="w-3.5 h-3.5" /> {category.label} Tools
-              </Link>
-              {category.tools.slice(0, 4).map((tool) => (
+          {DRAWER_TABS.map(({ key }) => {
+            const drawer = DRAWERS[key];
+            return (
+              <section key={key} aria-labelledby={`menu-${key}`}>
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id={`menu-${key}`}>
+                    <Link
+                      href={drawer.href}
+                      aria-current={isCurrent(drawer.href) ? "page" : undefined}
+                      className={cn(
+                        "target inline-flex items-center rounded-t-[8px] px-3 font-type text-sm font-bold uppercase tracking-wide",
+                        menuTone[key],
+                        "aria-[current=page]:underline aria-[current=page]:underline-offset-4",
+                      )}
+                    >
+                      {drawer.label}
+                    </Link>
+                  </h2>
+                  <span className="font-type text-xs text-ink-3 tabular">{drawer.tools.length} tools</span>
+                </div>
+                <ul role="list" className="divide-y divide-rule border-y-2 border-ink/80">
+                  {drawer.tools.map((tool) => (
+                    <li key={tool.href}>
+                      <Link
+                        href={tool.href}
+                        aria-current={isCurrent(tool.href) ? "page" : undefined}
+                        className={cn(
+                          "target flex items-center justify-between gap-3 py-2.5 font-semibold text-ink",
+                          "aria-[current=page]:font-black",
+                        )}
+                      >
+                        {tool.title}
+                        {isCurrent(tool.href) && (
+                          <span className="font-type text-xs font-bold uppercase text-ink-3">You are here</span>
+                        )}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+
+          <ul role="list" className="flex flex-wrap gap-x-5 gap-y-1 border-t border-rule pt-4">
+            {PAGES.map((page) => (
+              <li key={page.href}>
                 <Link
-                  key={tool.href}
-                  href={tool.href}
-                  onClick={closeAll}
-                  className={`block px-4 py-2.5 rounded-xl text-sm font-semibold ${
-                    isActive(tool.href) ? "bg-primary/10 text-primary" : "text-secondary-foreground"
-                  }`}
+                  href={page.href}
+                  aria-current={isCurrent(page.href) ? "page" : undefined}
+                  className="target inline-flex items-center font-semibold text-ink-2 hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-4"
                 >
-                  {tool.title}
+                  {page.label}
                 </Link>
-              ))}
-              <Link
-                href={category.href}
-                onClick={closeAll}
-                className="flex items-center gap-1 px-4 py-2 text-sm font-bold text-primary"
-              >
-                {category.viewAllLabel} <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          ))}
-
-          <div className="border-t border-gray-100 pt-2 mt-1">
-            {simpleLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={closeAll}
-                className={`block px-4 py-2.5 rounded-xl text-sm font-semibold ${
-                  isActive(link.href) ? "bg-primary/10 text-primary" : "text-secondary-foreground"
-                }`}
-              >
-                {link.label}
-              </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
-      )}
-    </nav>
+      </nav>
+
+      <CommandPalette dialogRef={paletteRef} showKeyHints={ready && !isTouch} />
+    </header>
   );
 }

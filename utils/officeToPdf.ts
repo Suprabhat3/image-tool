@@ -25,6 +25,8 @@ export function isExcelFile(file: File): boolean {
   return (
     name.endsWith('.xlsx') ||
     name.endsWith('.xls') ||
+    name.endsWith('.csv') ||
+    file.type === 'text/csv' ||
     file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
     file.type === 'application/vnd.ms-excel'
   );
@@ -51,7 +53,7 @@ export async function convertExcelToPdf(
   options: PDFOptions = { pageSize: 'a4', orientation: 'landscape', margin: 10 }
 ): Promise<File> {
   if (!isExcelFile(file)) {
-    throw new Error('Please upload a valid Excel file (.xlsx or .xls).');
+    throw new Error('Please upload a valid Excel or CSV file (.xlsx, .xls or .csv).');
   }
 
   const buffer = await file.arrayBuffer();

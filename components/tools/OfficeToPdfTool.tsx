@@ -1,11 +1,23 @@
 "use client";
 
+import React, { useCallback, useEffect, useState } from "react";
+import { Download, FileType, Loader2 } from "lucide-react";
+import FileDrop from "@/components/ui/FileDrop";
+import FileLedger from "@/components/ui/FileLedger";
+import PdfPreview from "@/components/ui/PdfPreview";
+import ResultCard from "@/components/ui/ResultCard";
+import { Button } from "@/components/ui/Button";
+import { Folder } from "@/components/ui/Folder";
+import { ActionPanel, Workspace } from "@/components/ui/Workspace";
+import { Segmented } from "@/components/ui/Controls";
+import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import { toast } from "@/components/Toaster";
-import React, { useRef, useState } from "react";
-import { UploadCloud, Download, RefreshCcw, Presentation, Sheet } from "lucide-react";
-import { convertExcelToPdf, convertPptxToPdf, isExcelFile, isPptxFile } from "@/utils/officeToPdf";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { takeHandoff } from "@/lib/handoff";
+import { convertExcelToPdf, convertPptxToPdf } from "@/utils/officeToPdf";
 import type { PageOrientation, PageSize } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
+import { formatBytes } from "@/utils/files";
 
 type OfficeType = "pptx" | "excel";
 
@@ -13,96 +25,199 @@ interface Props {
   type: OfficeType;
 }
 
+const COPY = {
+  pptx: {
+    href: "/ppt-to-pdf",
+    tab: "PowerPoint to PDF",
+    noun: "presentation",
+    drop: "Drop the presentation to turn into a PDF",
+    hint: "PowerPoint .pptx files.",
+    expect:
+      "Only the words on each slide come across, laid out as simple boxes one after another. Pictures, charts, colours and slide design are not kept.",
+  },
+  excel: {
+    href: "/excel-to-pdf",
+    tab: "Excel to PDF",
+    noun: "spreadsheet",
+    drop: "Drop the spreadsheet to turn into a PDF",
+    hint: "Excel .xlsx, .xls or .csv files.",
+    expect:
+      "Every sheet’s values come across as a plain table. Colours, charts and column widths are not kept, and very wide sheets can be cut off at the right edge, so Landscape usually works best.",
+  },
+} as const;
+
 export default function OfficeToPdfTool({ type }: Props) {
+  const copy = COPY[type];
   const [file, setFile] = useState<File | null>(null);
-  const [pageSize, setPageSize] = useState<PageSize>(type === "excel" ? "a4" : "a4");
+  const [pageSize, setPageSize] = useState<PageSize>("a4");
   const [orientation, setOrientation] = useState<PageOrientation>("landscape");
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
 
-  const isPptx = type === "pptx";
-  const accept = isPptx
-    ? ".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
-    : ".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel";
-  const Icon = isPptx ? Presentation : Sheet;
-  const label = isPptx ? "PowerPoint (.pptx)" : "Excel (.xlsx, .xls)";
+  useUnsavedChanges((!!file && !result) || (!!result && !downloaded));
 
-  const handleSelect = (f: File) => {
-    if (isPptx && !isPptxFile(f)) return toast("Please upload a .pptx file.");
-    if (!isPptx && !isExcelFile(f)) return toast("Please upload an Excel file.");
+  const loadFile = useCallback((files: File[]) => {
+    const f = files[0];
+    if (!f) return;
     setFile(f);
     setResult(null);
-  };
+    setError(null);
+  }, []);
 
-  const handleConvert = async () => {
+  useEffect(() => {
+    const handed = takeHandoff(copy.href);
+    if (handed.length) loadFile(handed);
+  }, [copy.href, loadFile]);
+
+  const convert = async () => {
     if (!file) return;
-    setIsProcessing(true);
+    setWorking(true);
+    setError(null);
     try {
       const options = { pageSize, orientation, margin: 10 };
-      const out = isPptx
-        ? await convertPptxToPdf(file, options)
-        : await convertExcelToPdf(file, options);
+      const out = type === "pptx" ? await convertPptxToPdf(file, options) : await convertExcelToPdf(file, options);
       setResult(out);
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "Conversion failed.");
+      setDownloaded(false);
+    } catch (err) {
+      console.error(err);
+      const reason = err instanceof Error && err.message ? err.message : "";
+      const msg = `“${file.name}” couldn’t be converted. ${
+        /no slides/i.test(reason)
+          ? "No slides were found in it."
+          : /empty/i.test(reason)
+            ? "It looks empty."
+            : `It may be damaged, password-protected, or saved in an older format. Open it and save it again as ${type === "pptx" ? ".pptx" : ".xlsx"}, then retry.`
+      }`;
+      setError(msg);
+      toast(msg);
     } finally {
-      setIsProcessing(false);
+      setWorking(false);
     }
   };
 
-  if (result) {
+  const reset = () => {
+    setFile(null);
+    setResult(null);
+    setError(null);
+    setDownloaded(false);
+  };
+
+  /* ---------------------------- Result ---------------------------- */
+  if (file && result) {
     return (
-      <div className="w-full max-w-2xl mx-auto bg-white/50 backdrop-blur-xl border border-white/50 rounded-3xl p-8 shadow-xl space-y-4 text-center">
-        <p className="font-bold text-lg">PDF ready!</p>
-        <button onClick={() => downloadFile(result)} className="w-full py-4 rounded-xl font-bold text-white bg-primary flex items-center justify-center gap-2">
-          <Download className="w-5 h-5" /> Download {result.name}
-        </button>
-        <button onClick={() => { setResult(null); setFile(null); }} className="text-sm text-primary">Convert another</button>
-      </div>
+      <ResultCard
+        title="Your PDF is ready"
+        summary={`Made from “${file.name}”.`}
+        primary={
+          <Button
+            size="lg"
+            onClick={() => {
+              downloadFile(result);
+              setDownloaded(true);
+            }}
+          >
+            <Download aria-hidden className="size-5" />
+            Download PDF
+            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+          </Button>
+        }
+        secondary={
+          <>
+            <Button variant="secondary" onClick={() => setResult(null)}>
+              Change page setup
+            </Button>
+            <ConfirmAction
+              label="Convert another"
+              confirmLabel="Clear this file"
+              question={downloaded ? "This file will be cleared from the page." : "You haven’t downloaded the PDF yet."}
+              onConfirm={reset}
+            />
+          </>
+        }
+      >
+        <PdfPreview file={result} label="Your PDF" maxPages={12} />
+      </ResultCard>
     );
   }
 
+  /* ---------------------------- Empty ----------------------------- */
+  if (!file) {
+    return (
+      <Folder tab={copy.tab} drawer="pdf">
+        <FileDrop
+          accept={[type === "pptx" ? "powerpoint" : "excel"]}
+          onFiles={loadFile}
+          title={copy.drop}
+          hint={copy.hint}
+          buttonLabel={`Choose a ${copy.noun}`}
+        />
+      </Folder>
+    );
+  }
+
+  /* ---------------------------- Settings -------------------------- */
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-6">
-      {!file ? (
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-          onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragging(false);
-            const dropped = e.dataTransfer.files?.[0];
-            if (dropped) handleSelect(dropped);
-          }}
-          className={`w-full p-10 border-3 border-dashed rounded-3xl cursor-pointer flex flex-col items-center gap-4 transition-colors ${isDragging ? "border-primary bg-primary/10" : "border-primary/30 bg-white/30"}`}
-        >
-          <Icon className="w-10 h-10 text-primary" />
-          <p className="font-bold">Upload or drop {label}</p>
-          <input ref={fileInputRef} type="file" accept={accept} className="hidden" onChange={(e) => e.target.files?.[0] && handleSelect(e.target.files[0])} />
+    <Folder tab={copy.tab} drawer="pdf">
+      <Workspace
+        aside={
+          <ActionPanel
+            title="Your PDF"
+            summary={[
+              { label: "Paper", value: pageSize === "letter" ? "Letter" : pageSize.toUpperCase() },
+              { label: "Direction", value: orientation === "portrait" ? "Portrait" : "Landscape" },
+            ]}
+            status={
+              working && (
+                <p role="status" className="text-sm text-ink-2">
+                  Laying out your {copy.noun} on this device. Big files can take a little while…
+                </p>
+              )
+            }
+          >
+            <Button size="lg" onClick={convert} disabled={working}>
+              {working ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <FileType aria-hidden className="size-5" />}
+              {working ? "Converting…" : "Convert to PDF"}
+            </Button>
+          </ActionPanel>
+        }
+      >
+        <FileLedger
+          caption={type === "pptx" ? "Presentation to convert" : "Spreadsheet to convert"}
+          items={[{ id: "src", name: file.name, size: file.size }]}
+          onRemove={working ? undefined : reset}
+        />
+
+        <InlineAlert tone="info" title="What to expect">
+          {copy.expect} The PDF pages are pictures of the content, so text can’t be selected or searched.
+        </InlineAlert>
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <Segmented<PageSize>
+            label="Paper size"
+            value={pageSize}
+            onChange={setPageSize}
+            columns={2}
+            options={[
+              { value: "a4", label: "A4", description: "Most countries" },
+              { value: "letter", label: "Letter", description: "US and Canada" },
+            ]}
+          />
+          <Segmented<PageOrientation>
+            label="Page direction"
+            value={orientation}
+            onChange={setOrientation}
+            columns={2}
+            options={[
+              { value: "landscape", label: "Landscape", description: "Wide" },
+              { value: "portrait", label: "Portrait", description: "Tall" },
+            ]}
+          />
         </div>
-      ) : (
-        <div className="bg-white/50 backdrop-blur-xl border border-white/50 rounded-3xl p-6 shadow-xl space-y-4">
-          <p className="font-medium truncate">{file.name}</p>
-          <div className="grid grid-cols-2 gap-4">
-            <select value={pageSize} onChange={(e) => setPageSize(e.target.value as PageSize)} className="px-3 py-2 rounded-xl border">
-              <option value="a4">A4</option>
-              <option value="letter">Letter</option>
-            </select>
-            <select value={orientation} onChange={(e) => setOrientation(e.target.value as PageOrientation)} className="px-3 py-2 rounded-xl border">
-              <option value="landscape">Landscape</option>
-              <option value="portrait">Portrait</option>
-            </select>
-          </div>
-          {isPptx && <p className="text-xs text-secondary-foreground">Slide text is extracted; complex layouts may differ from the original.</p>}
-          <button onClick={handleConvert} disabled={isProcessing} className="w-full py-4 rounded-xl font-bold text-white bg-primary disabled:opacity-50 flex items-center justify-center gap-2">
-            {isProcessing ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <Icon className="w-5 h-5" />}
-            Convert to PDF
-          </button>
-        </div>
-      )}
-    </div>
+
+        {error && <InlineAlert>{error}</InlineAlert>}
+      </Workspace>
+    </Folder>
   );
 }

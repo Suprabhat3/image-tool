@@ -1,71 +1,41 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Archivo, Courier_Prime } from "next/font/google";
 import "./globals.css";
 import Toaster from "@/components/Toaster";
 import JsonLd from "@/components/JsonLd";
-import { siteUrl, webSiteLd } from "@/lib/seo";
+import { siteName, siteUrl, webSiteLd } from "@/lib/seo";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const archivo = Archivo({
+  variable: "--font-archivo",
   subsets: ["latin"],
+  axes: ["wdth"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const courier = Courier_Prime({
+  variable: "--font-courier",
   subsets: ["latin"],
+  weight: ["400", "700"],
+  display: "swap",
 });
+
+export const viewport: Viewport = {
+  themeColor: "#1d1c1a",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "TinyTools | Free Online Image & PDF Tools — 100% Private",
-    template: "%s | TinyTools",
+    default: `${siteName} — Free Image & PDF Tools That Never Upload Your Files`,
+    template: `%s | ${siteName}`,
   },
   description:
-    "Free image and PDF tools that run entirely in your browser: compress, convert, crop, merge, split, and more. Zero uploads, absolute privacy.",
-  keywords: [
-    "image compression",
-    "image resizer",
-    "pdf tools",
-    "merge pdf",
-    "compress pdf",
-    "client-side processing",
-    "privacy image tool",
-    "webp converter",
-  ],
-  authors: [{ name: "Suprabhat" }],
-  creator: "Suprabhat",
-  manifest: "/manifest.json",
-  icons: {
-    icon: "/favicon-32x32.png",
-    shortcut: "/favicon-16x16.png",
-    apple: "/apple-touch-icon.png",
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: siteUrl,
-    title: "TinyTools | Free Online Image & PDF Tools",
-    description:
-      "Compress images, convert formats, and edit PDFs directly in your browser with absolute privacy.",
-    siteName: "TinyTools",
-    images: [
-      {
-        url: "/image-logo.png",
-        width: 512,
-        height: 512,
-        alt: "TinyTools Logo",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "TinyTools | Free Online Image & PDF Tools",
-    description:
-      "Compress images, convert formats, and edit PDFs directly in your browser with absolute privacy.",
-    images: ["/image-logo.png"],
-    creator: "@suprabhat_3",
-  },
+    "Free image and PDF tools that run entirely in your browser: compress, resize, convert, merge, split and more. Your files never leave your device. No sign-up.",
+  applicationName: siteName,
+  manifest: "/manifest.webmanifest",
+  formatDetection: { telephone: false },
   robots: {
     index: true,
     follow: true,
@@ -85,10 +55,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+    <html lang="en" className={`${archivo.variable} ${courier.variable}`}>
+      <body className="min-h-dvh bg-paper text-ink font-sans antialiased">
+        <a
+          href="#main"
+          className="sr-only-focusable fixed left-3 top-3 z-[200] rounded-md bg-ink px-4 py-2 font-semibold text-white"
+        >
+          Skip to content
+        </a>
         <JsonLd data={webSiteLd()} />
         {children}
         <Toaster />
