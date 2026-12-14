@@ -330,7 +330,7 @@ export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }
           </InlineAlert>
         ) : (
           <Help>
-            Only the photos and scanned pages inside the PDF get smaller. Text stays sharp and unchanged.
+            Only the photos and scanned pages inside the PDF get smaller: oversized ones are resized and re-saved. Text stays sharp and unchanged.
             {scan.images && scan.images.jpeg > 0 && (
               <>
                 {" "}
@@ -348,9 +348,9 @@ export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }
             onChange={(v) => setQuality(LEVELS[v])}
             columns={3}
             options={[
-              { value: "smallest", label: "Smallest file", description: "Softer photos. For email and upload limits." },
-              { value: "balanced", label: "Balanced", description: "Good photos, smaller file. Recommended." },
-              { value: "best", label: "Best quality", description: "Crisp photos. Saves less space." },
+              { value: "smallest", label: "Smallest file", description: "Photos resized for screens. For email and upload limits." },
+              { value: "balanced", label: "Balanced", description: "Sharp on screen and on paper. Recommended." },
+              { value: "best", label: "Best quality", description: "Print-ready photos. Saves less space." },
             ]}
           />
           {level === "custom" && (
@@ -368,7 +368,7 @@ export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }
             min={10}
             max={90}
             step={5}
-            help="Lower numbers make smaller files with softer photos. Smallest file is 30, Balanced 60, Best quality 80."
+            help="Lower numbers make smaller files with softer photos. Very large photos are also resized: up to 1400 px on the long side at 35 or below, 2000 px up to 65, and 2800 px above. Smallest file is 30, Balanced 60, Best quality 80."
           />
         </Advanced>
 

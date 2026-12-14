@@ -13,6 +13,7 @@ import { Segmented } from "@/components/ui/Controls";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import { toast } from "@/components/Toaster";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { usePaperSize } from "@/hooks/usePaperSize";
 import { takeHandoff } from "@/lib/handoff";
 import { convertExcelToPdf, convertPptxToPdf } from "@/utils/officeToPdf";
 import type { PageOrientation, PageSize } from "@/utils/pdfProcessor";
@@ -49,7 +50,7 @@ const COPY = {
 export default function OfficeToPdfTool({ type }: Props) {
   const copy = COPY[type];
   const [file, setFile] = useState<File | null>(null);
-  const [pageSize, setPageSize] = useState<PageSize>("a4");
+  const [pageSize, setPageSize] = usePaperSize<PageSize>();
   const [orientation, setOrientation] = useState<PageOrientation>("landscape");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);

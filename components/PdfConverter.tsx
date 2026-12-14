@@ -14,16 +14,11 @@ import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { toast } from "@/components/Toaster";
 import { formatBytes } from "@/utils/files";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { usePaperSize } from "@/hooks/usePaperSize";
 import { takeHandoff } from "@/lib/handoff";
 import type { ImageToPdfPreset } from "@/lib/presets";
-import {
-  prepareImagesForPDF,
-  createPDFFromImages,
-  createGridPDF,
-  type ImageForPDF,
-  type PageSize,
-  type PageOrientation,
-} from "@/utils/pdfProcessor";
+import { prepareImagesForPDF, createImagesPdf, type ImageForPDF, type PageSize } from "@/utils/pdfProcessor";
+import { IMAGE_PDF_QUALITY, type ImagePdfOrientation, type ImagePdfQuality } from "@/utils/imagesToPdf";
 
 interface PdfConverterProps {
   onCancel?: () => void;
@@ -39,11 +34,14 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
   const [pages, setPages] = useState<Page[]>([]);
   const [importing, setImporting] = useState<{ done: number; total: number } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<File | null>(null);
 
-  const [pageSize, setPageSize] = useState<PageSize>(preset?.pageSize ?? "a4");
-  const [orientation, setOrientation] = useState<PageOrientation>(preset?.orientation ?? "portrait");
+  const [pageSize, setPageSize] = usePaperSize<PageSize>(preset?.pageSize);
+  // "auto" turns each page to match its photo, so nobody has to think about it.
+  const [orientation, setOrientation] = useState<ImagePdfOrientation>(preset?.orientation ?? "auto");
+  const [quality, setQuality] = useState<ImagePdfQuality>("balanced");
   const [margin, setMargin] = useState(10);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("single");
   const [imagesPerRow, setImagesPerRow] = useState(2);
@@ -94,11 +92,14 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
     setIsProcessing(true);
     setError(null);
     try {
-      const options = { pageSize, orientation, margin };
-      const pdf = layoutMode === "grid" ? await createGridPDF(pages, options, imagesPerRow) : await createPDFFromImages(pages, options);
-      const blob = pdf.output("blob");
       const name = pages.length === 1 ? `${pages[0].file.name.replace(/\.[^/.]+$/, "") || "image"}.pdf` : "images.pdf";
-      setResult(new File([blob], name, { type: "application/pdf" }));
+      const pdf = await createImagesPdf(
+        pages,
+        { pageSize, orientation, margin, quality, perRow: layoutMode === "grid" ? imagesPerRow : 1 },
+        name,
+        (done, total) => setProgress({ done, total }),
+      );
+      setResult(pdf);
     } catch (err) {
       console.error(err);
       const msg = "We couldn’t create the PDF. Try fewer or smaller images; very large photos can run out of memory on phones.";
@@ -106,6 +107,7 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
       toast(msg, "error");
     } finally {
       setIsProcessing(false);
+      setProgress(null);
     }
   };
 
@@ -136,7 +138,9 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
         <ResultCard
           bare
           title="Your PDF is ready"
-          summary={`${pages.length} image${pages.length === 1 ? "" : "s"} on ${sizeLabel} ${orientation} pages.`}
+          summary={`${pages.length} image${pages.length === 1 ? "" : "s"} on ${sizeLabel} pages${
+            orientation === "auto" ? ", each turned to fit its image" : `, ${orientation}`
+          }. ${IMAGE_PDF_QUALITY[quality].label} size.`}
           before={beforeTotal}
           after={result.size}
           primary={
@@ -229,6 +233,18 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
             />
           )}
 
+          <Segmented<ImagePdfQuality>
+            label="File size"
+            value={quality === "original" ? ("" as ImagePdfQuality) : quality}
+            onChange={setQuality}
+            columns={3}
+            options={[
+              { value: "small", label: "Small", description: "For email and upload limits" },
+              { value: "balanced", label: "Balanced", description: "Sharp on screen and paper. Recommended." },
+              { value: "high", label: "High quality", description: "For printing photos" },
+            ]}
+          />
+
           <div className="grid gap-6 lg:grid-cols-2">
             <Segmented<PageSize>
               label="Page size"
@@ -242,19 +258,20 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
                 { value: "a5", label: "A5", description: "Half A4" },
               ]}
             />
-            <Segmented<PageOrientation>
-              label="Orientation"
+            <Segmented<ImagePdfOrientation>
+              label="Page direction"
               value={orientation}
               onChange={setOrientation}
-              columns={2}
+              columns={3}
               options={[
-                { value: "portrait", label: "Portrait", description: "Tall pages" },
-                { value: "landscape", label: "Landscape", description: "Wide pages" },
+                { value: "auto", label: "Auto", description: "Matches each image" },
+                { value: "portrait", label: "Portrait", description: "All tall" },
+                { value: "landscape", label: "Landscape", description: "All wide" },
               ]}
             />
           </div>
 
-          <Advanced label="Layout and margins">
+          <Advanced label="Layout, margins and original quality">
             <Segmented<LayoutMode>
               label="Layout"
               value={layoutMode}
@@ -285,6 +302,19 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
               presets={[0, 10, 20]}
               help="White space around each page’s edge. 10 mm suits printing; 0 fills the page."
             />
+            <label className="flex items-start gap-3 text-sm text-ink-2">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-5 shrink-0 accent-pdf"
+                checked={quality === "original"}
+                onChange={(e) => setQuality(e.target.checked ? "original" : "balanced")}
+              />
+              <span>
+                <span className="font-semibold text-ink">Keep images exactly as they are</span>
+                <br />
+                No resizing. The PDF will be about as big as all your images together.
+              </span>
+            </label>
           </Advanced>
 
           {error && <InlineAlert title="Something went wrong">{error}</InlineAlert>}
@@ -292,7 +322,11 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <Button size="lg" onClick={handleGeneratePDF} disabled={isProcessing || !!importing || !pages.length}>
               {isProcessing ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <FileText aria-hidden className="size-5" />}
-              {isProcessing ? "Creating PDF…" : `Create PDF from ${pages.length} image${pages.length === 1 ? "" : "s"}`}
+              {isProcessing
+                ? progress && progress.total > 1
+                  ? `Adding image ${Math.min(progress.done + 1, progress.total)} of ${progress.total}…`
+                  : "Creating PDF…"
+                : `Create PDF from ${pages.length} image${pages.length === 1 ? "" : "s"}`}
             </Button>
             <div className="flex items-center gap-2 sm:ml-auto">
               {onCancel && (

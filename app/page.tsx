@@ -63,35 +63,49 @@ export default function Home() {
 
       <main id="main" tabIndex={-1} className="outline-none">
         {/* First viewport: the promise, then the open folder to drop into. */}
-        <section aria-labelledby="home-heading" className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 sm:pt-12">
-          <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7">
+        <section
+          aria-labelledby="home-heading"
+          className="mx-auto w-full max-w-6xl overflow-x-clip px-4 pt-4 pb-6 sm:px-6 sm:pt-12 lg:pt-16"
+        >
+          <div className="grid gap-6 sm:gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+            <div className="lg:col-span-5">
               <h1
                 id="home-heading"
-                className="text-[1.95rem] leading-[1.04] font-black text-ink font-stretch-115% sm:text-6xl lg:text-[4.25rem]"
+                className="text-[2rem] leading-[1.04] font-black text-ink font-stretch-115% sm:text-5xl lg:text-[3.4rem]"
               >
                 Your paperwork, handled right here. Nothing gets sent away.
               </h1>
-              <div className="mt-2.5 flow-root sm:mt-5">
-                {/* Phones and tablets: a small stamp the text wraps around. */}
-                <Stamp lines={STAMP_LINES} size="sm" rotate={-8} className="float-right mt-1 ml-3 lg:hidden" />
-                <p className="max-w-[46ch] text-base text-ink-2 sm:text-xl">
-                  Free tools for images and PDFs that work inside your browser. No sign-up, no upload, no
-                  watermark.
-                </p>
+              <p className="mt-3 max-w-[42ch] text-base text-ink-2 sm:mt-5 sm:text-xl">
+                Free tools for images and PDFs that work inside your browser.
+              </p>
+              {/* The three promises, typed like entries on a form. */}
+              <ul
+                role="list"
+                className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 font-type text-sm font-bold uppercase tracking-wide text-ink sm:mt-6"
+              >
+                {["No sign-up", "No upload", "No watermark"].map((item) => (
+                  <li key={item} className="flex items-center gap-2">
+                    <span aria-hidden="true" className="size-2 rotate-45 bg-stamp" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="relative lg:col-span-7">
+              <FolderStack frontTab="Any file">
+                <DropRouter
+                  accept={["any"]}
+                  hint="Images, PDFs, Word, Excel, PowerPoint and more. We’ll show the tools that fit."
+                />
+              </FolderStack>
+              {/* The privacy stamp, pressed across the folder's bottom edge. */}
+              <div className="pointer-events-none absolute right-3 bottom-0 z-10 translate-y-1/2 sm:right-6">
+                <Stamp lines={STAMP_LINES} size="sm" rotate={-8} animate className="sm:hidden" />
+                <Stamp lines={STAMP_LINES} size="md" rotate={-7} animate className="hidden sm:inline-flex" />
               </div>
             </div>
-            <div className="hidden justify-center lg:col-span-5 lg:flex">
-              <Stamp lines={STAMP_LINES} size="lg" rotate={-7} animate />
-            </div>
           </div>
-
-          <FolderStack frontTab="Any file" className="mt-3 sm:mt-10">
-            <DropRouter
-              accept={["any"]}
-              hint="Images, PDFs, Word, Excel, PowerPoint and more. We’ll show the tools that fit."
-            />
-          </FolderStack>
         </section>
 
         {/* The file cabinet: every tool, searchable. */}

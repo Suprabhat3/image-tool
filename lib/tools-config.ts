@@ -242,7 +242,7 @@ export const pdfToolCategories: ToolCategory[] = [
         ],
         faqs: [
           { q: "How many images can I add?", a: "There’s no set limit. Your device does the work, so dozens of photos are fine; very large batches take longer on older phones." },
-          { q: "Can I put several images on one page?", a: "Yes. Open Layout and margins, choose Several per page, then set how many images go in each row." },
+          { q: "Can I put several images on one page?", a: "Yes. Open “Layout, margins and original quality”, choose Several per page, then set how many images go in each row." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],

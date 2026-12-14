@@ -13,6 +13,7 @@ import { Advanced, NumberSlider, Segmented } from "@/components/ui/Controls";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import { toast } from "@/components/Toaster";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { usePaperSize } from "@/hooks/usePaperSize";
 import { takeHandoff } from "@/lib/handoff";
 import { convertDocxToPdf, isDocxFile, type PageOrientation, type PageSize } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
@@ -24,9 +25,10 @@ const PAPER_LABEL: Record<PageSize, string> = { a4: "A4", letter: "Letter", a3: 
 
 export default function DocsToPdfConverter() {
   const [file, setFile] = useState<File | null>(null);
-  const [pageSize, setPageSize] = useState<PageSize>("a4");
+  const [pageSize, setPageSize] = usePaperSize<PageSize>();
   const [orientation, setOrientation] = useState<PageOrientation>("portrait");
-  const [margin, setMargin] = useState(10);
+  // Real page margins (like Word’s “Normal”), applied equally on all four sides.
+  const [margin, setMargin] = useState(20);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<File | null>(null);
@@ -228,12 +230,12 @@ export default function DocsToPdfConverter() {
             label="Margin"
             value={margin}
             onChange={setMargin}
-            min={0}
-            max={30}
+            min={5}
+            max={35}
             step={1}
             unit="mm"
-            presets={[0, 10, 20]}
-            help="White space around the content on every page."
+            presets={[12, 20, 25]}
+            help="White space on all four sides of every page. 20 mm is a normal document margin; 12 mm fits more on a page."
           />
         </Advanced>
 

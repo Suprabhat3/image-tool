@@ -26,42 +26,39 @@ import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { toast } from "@/components/Toaster";
 import { formatBytes } from "@/utils/files";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { usePaperSize } from "@/hooks/usePaperSize";
 import { takeHandoff } from "@/lib/handoff";
-import { createPDFFromImages, prepareImagesForPDF, type ImageForPDF } from "@/utils/pdfProcessor";
+import { createImagesPdf, prepareImagesForPDF, type ImageForPDF } from "@/utils/pdfProcessor";
+import { canvasToBlob, decodeImage } from "@/utils/imagesToPdf";
 
 type ScanPage = ImageForPDF & { id: string };
 type CameraProblem = { title: string; body: string } | null;
 
 let nextId = 1;
 
-/** Rotates a prepared page 90° clockwise (on this device, via canvas). */
+/** Rotates a page 90° clockwise (the full photo, on this device, via canvas). */
 async function rotatePage(page: ScanPage): Promise<ScanPage> {
-  if (!page.dataUrl) return page;
-  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-    const el = new Image();
-    el.onload = () => resolve(el);
-    el.onerror = () => reject(new Error("rotate"));
-    el.src = page.dataUrl!;
-  });
-  const canvas = document.createElement("canvas");
-  canvas.width = img.naturalHeight;
-  canvas.height = img.naturalWidth;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("rotate");
-  const isPng = page.dataUrl.startsWith("data:image/png");
-  if (!isPng) {
+  const decoded = await decodeImage(page.file);
+  let blob: Blob;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = decoded.height;
+    canvas.height = decoded.width;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("rotate");
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(Math.PI / 2);
+    ctx.drawImage(decoded.image, -decoded.width / 2, -decoded.height / 2);
+    blob = await canvasToBlob(canvas, "image/jpeg", 0.92);
+    canvas.width = canvas.height = 0;
+  } finally {
+    decoded.release();
   }
-  ctx.translate(canvas.width / 2, canvas.height / 2);
-  ctx.rotate(Math.PI / 2);
-  ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
-  return {
-    ...page,
-    width: canvas.width,
-    height: canvas.height,
-    dataUrl: isPng ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.92),
-  };
+  const file = new File([blob], page.file.name.replace(/\.[^/.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  const [prepared] = await prepareImagesForPDF([file]);
+  return { ...prepared, id: page.id };
 }
 
 function describeCameraError(err: unknown): CameraProblem {
@@ -98,7 +95,7 @@ export default function ScanToPdfTool() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isStartingCamera, setIsStartingCamera] = useState(false);
   const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
-  const [pageSize, setPageSize] = useState<"a4" | "letter">("a4");
+  const [pageSize, setPageSize] = usePaperSize<"a4" | "letter">();
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
   const [cameraProblem, setCameraProblem] = useState<CameraProblem>(null);
   const [error, setError] = useState<string | null>(null);
@@ -280,8 +277,9 @@ export default function ScanToPdfTool() {
     setIsProcessing(true);
     setError(null);
     try {
-      const pdf = await createPDFFromImages(captures, { pageSize, orientation: "portrait", margin: 10 });
-      setResult(new File([pdf.output("blob")], "scan.pdf", { type: "application/pdf" }));
+      // Scans read best edge to edge on portrait paper, at a size that's easy to email.
+      const pdf = await createImagesPdf(captures, { pageSize, orientation: "portrait", margin: 0, quality: "balanced" }, "scan.pdf");
+      setResult(pdf);
     } catch {
       const msg = "We couldn’t create the PDF. Try removing a few pages and create it again.";
       setError(msg);

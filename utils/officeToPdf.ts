@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
-import { marked } from 'marked';
-import { convertHtmlToPdf, applyDefaultContentStyles } from './htmlToPdf';
+import { convertHtmlToPdf } from './htmlToPdf';
+import { DOC_CLASS, DOC_PREVIEW_CSS, HTML_DOC_CSS, MARKDOWN_DOC_CSS, markdownToHtml, prepareHtmlDocument, stripActiveContent } from './markdownStyles';
 import type { PDFOptions } from './pdfProcessor';
 
 function escapeHtml(text: string): string {
@@ -32,20 +32,26 @@ export function isExcelFile(file: File): boolean {
   );
 }
 
+/**
+ * Give the off-screen render container the shared document stylesheet
+ * (the same one the live preview uses), so the PDF matches the preview.
+ * The <style> sits inside the container: html2canvas clones the document,
+ * so it travels with the content.
+ */
+function applyDocStylesheet(container: HTMLElement, css: string): void {
+  container.classList.add(DOC_CLASS);
+  const style = document.createElement('style');
+  style.textContent = css;
+  container.prepend(style);
+}
+
 function applyMarkdownStyles(container: HTMLElement): void {
-  applyDefaultContentStyles(container);
-  container.querySelectorAll('blockquote').forEach((el) => {
-    Object.assign((el as HTMLElement).style, {
-      borderLeft: '4px solid #ccc',
-      paddingLeft: '16px',
-      color: '#555',
-      margin: '0 0 1em',
-    });
-  });
-  container.querySelectorAll('ul, ol').forEach((el) => {
-    (el as HTMLElement).style.margin = '0 0 1em';
-    (el as HTMLElement).style.paddingLeft = '24px';
-  });
+  // Same sheet as the live preview (incl. task-list boxes), so the PDF matches it.
+  applyDocStylesheet(container, MARKDOWN_DOC_CSS + DOC_PREVIEW_CSS);
+}
+
+function applyHtmlStyles(container: HTMLElement): void {
+  applyDocStylesheet(container, HTML_DOC_CSS + DOC_PREVIEW_CSS);
 }
 
 export async function convertExcelToPdf(
@@ -126,17 +132,17 @@ export async function convertPptxToPdf(
 
 export async function convertMarkdownToPdf(
   markdown: string,
-  options: PDFOptions = { pageSize: 'a4', orientation: 'portrait', margin: 10 },
+  options: PDFOptions = { pageSize: 'a4', orientation: 'portrait', margin: 20 },
   filename = 'document.pdf'
 ): Promise<File> {
-  const html = await marked.parse(markdown);
+  const html = stripActiveContent(markdownToHtml(markdown));
   return convertHtmlToPdf(html, options, filename, applyMarkdownStyles);
 }
 
 export async function convertHtmlStringToPdf(
   html: string,
-  options: PDFOptions = { pageSize: 'a4', orientation: 'portrait', margin: 10 },
+  options: PDFOptions = { pageSize: 'a4', orientation: 'portrait', margin: 20 },
   filename = 'document.pdf'
 ): Promise<File> {
-  return convertHtmlToPdf(html, options, filename);
+  return convertHtmlToPdf(stripActiveContent(prepareHtmlDocument(html)), options, filename, applyHtmlStyles);
 }
