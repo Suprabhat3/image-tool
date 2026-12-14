@@ -68,7 +68,7 @@ const FAQ_GROUPS = [
       },
       {
         q: "Do you use cookies or trackers?",
-        a: "The site runs no advertising or analytics scripts and sets no tracking cookies. A couple of tools remember small settings in your browser’s local storage, such as whether you’ve already seen a first-time tip. Like any website, the server that delivers the pages may keep standard technical logs of page requests.",
+        a: "No. The site runs no advertising or analytics scripts, sets no cookies of any kind, and stores nothing in your browser’s local storage. Like any website, the server that delivers the pages may keep standard technical logs of page requests.",
       },
       {
         q: "What happens to my file when I close the tab?",

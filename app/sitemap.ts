@@ -33,7 +33,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  const misc: MetadataRoute.Sitemap = ["/features", "/faq", "/privacy"].map((path) => ({
+  const misc: MetadataRoute.Sitemap = ["/features", "/faq", "/privacy", "/terms"].map((path) => ({
     url: absoluteUrl(path),
     lastModified,
     changeFrequency: "yearly",

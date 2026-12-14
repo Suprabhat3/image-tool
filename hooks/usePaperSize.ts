@@ -1,28 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type Paper = "a4" | "letter" | "a3" | "a5";
 
-/** US, Canada and a few others print on Letter; everyone else on A4. */
-function prefersLetter(): boolean {
-  if (typeof navigator === "undefined") return false;
-  const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
-  const region = (langs[0] ?? "").split("-")[1]?.toUpperCase();
-  return ["US", "CA", "MX", "PH", "CL", "CO", "VE", "GT", "CR", "PA", "PR"].includes(region ?? "");
-}
-
 /**
- * Paper size state that starts on the visitor's local paper (Letter in the
- * US and Canada, A4 elsewhere) unless a preset already chose one. Starts as
- * A4 on the server and corrects itself after the first render, so server and
- * client markup match.
+ * Paper size state for the PDF tools. Starts on A4, the standard in most of
+ * the world, unless a preset already chose one; the user can switch to Letter
+ * (or another size) from the tool's options.
+ *
+ * We deliberately don't guess from the browser language: many browsers outside
+ * the US report `en-US`, which would wrongly pick Letter for them.
  */
 export function usePaperSize<T extends Paper = Paper>(preset?: T) {
-  const state = useState<T>((preset ?? "a4") as T);
-  const setPaper = state[1];
-  useEffect(() => {
-    if (!preset && prefersLetter()) setPaper("letter" as T);
-  }, [preset, setPaper]);
-  return state;
+  return useState<T>((preset ?? "a4") as T);
 }
