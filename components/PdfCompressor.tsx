@@ -1,213 +1,379 @@
 "use client";
 
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Download, Loader2, Minimize2 } from "lucide-react";
+import FileDrop from "@/components/ui/FileDrop";
+import FileLedger from "@/components/ui/FileLedger";
+import ResultCard from "@/components/ui/ResultCard";
+import { Button } from "@/components/ui/Button";
+import { Folder } from "@/components/ui/Folder";
+import { ActionPanel, Workspace } from "@/components/ui/Workspace";
+import PdfPreview from "@/components/ui/PdfPreview";
+import { Advanced, Help, NumberSlider, Segmented } from "@/components/ui/Controls";
+import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import { toast } from "@/components/Toaster";
-import React, { useState, useRef, useEffect } from "react";
-import { UploadCloud, FileText, Download, RefreshCcw, CheckCircle2, Zap } from "lucide-react";
-import { compressPdf } from "@/utils/pdfProcessor";
-import { isPdfFile, warnIfLargeFiles } from "@/utils/download";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { takeHandoff } from "@/lib/handoff";
+import type { PdfCompressPreset } from "@/lib/presets";
+import { compressPdf, countCompressibleImages, inspectPdf, type PdfInspection } from "@/utils/pdfProcessor";
+import { downloadFile } from "@/utils/download";
+import { formatBytes, percentSaved } from "@/utils/files";
 
-export default function PdfCompressor() {
+const HREF = "/pdf-compress";
+
+type Level = "smallest" | "balanced" | "best";
+const LEVELS: Record<Level, number> = { smallest: 30, balanced: 60, best: 80 };
+
+const levelFor = (q: number): Level | "custom" =>
+  (Object.keys(LEVELS) as Level[]).find((k) => LEVELS[k] === q) ?? "custom";
+
+/** "under 1 MB", "below 500 KB", "1.5mb" → bytes, or null if there's no size in it. */
+function parseTargetBytes(label?: string): number | null {
+  const m = label?.match(/(\d+(?:\.\d+)?)\s*(kb|mb)/i);
+  if (!m) return null;
+  return Number(m[1]) * (m[2].toLowerCase() === "mb" ? 1024 * 1024 : 1024);
+}
+
+interface Scan {
+  info: PdfInspection;
+  /** JPEG photos/scans that can be shrunk, out of all images. null if the scan failed. */
+  images: { jpeg: number; images: number } | null;
+}
+
+export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }) {
+  const initialQuality = Math.min(90, Math.max(10, preset?.quality ?? LEVELS.balanced));
   const [file, setFile] = useState<File | null>(null);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [compressedFile, setCompressedFile] = useState<File | null>(null);
-  const [quality, setQuality] = useState(60);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [scan, setScan] = useState<Scan | null>(null);
+  const [quality, setQuality] = useState(initialQuality);
+  const [working, setWorking] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<File | null>(null);
+  const [downloaded, setDownloaded] = useState(false);
 
+  const notSmallerRef = useRef<HTMLDivElement>(null);
+  // Land keyboard and screen reader users on the "didn't get smaller" news.
   useEffect(() => {
-    if (!compressedFile) {
-      setDownloadUrl(null);
+    notSmallerRef.current?.focus();
+  }, [result]);
+
+  const targetBytes = parseTargetBytes(preset?.targetLabel);
+  const level = levelFor(quality);
+
+  useUnsavedChanges((!!file && !result) || (!!result && !downloaded && result.size < (file?.size ?? 0)));
+
+  const loadFile = useCallback(async (files: File[]) => {
+    const f = files[0];
+    if (!f) return;
+    setFile(f);
+    setScan(null);
+    setResult(null);
+    setError(null);
+    const info = await inspectPdf(f);
+    if (info.problem) {
+      setScan({ info, images: null });
+      toast(`“${f.name}” can’t be opened.`);
       return;
     }
-    const url = URL.createObjectURL(compressedFile);
-    setDownloadUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [compressedFile]);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const selected = e.target.files[0];
-      if (isPdfFile(selected)) {
-        warnIfLargeFiles([selected]);
-        setFile(selected);
-        setCompressedFile(null);
-      } else {
-        toast("Please select a valid PDF file.");
-      }
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const selected = e.dataTransfer.files[0];
-      if (isPdfFile(selected)) {
-        warnIfLargeFiles([selected]);
-        setFile(selected);
-        setCompressedFile(null);
-      } else {
-        toast("Please drop a valid PDF file.");
-      }
-    }
-  };
-
-  const handleCompress = async () => {
-    if (!file) return;
-    setIsProcessing(true);
+    let images: Scan["images"] = null;
     try {
-      const result = await compressPdf(file, quality);
-      setCompressedFile(result);
-    } catch (error) {
-      console.error("Failed to compress PDF:", error);
-      toast("Failed to compress PDF. Please try again.");
+      images = await countCompressibleImages(f);
+    } catch {
+      images = null;
+    }
+    setScan({ info, images });
+  }, []);
+
+  useEffect(() => {
+    const handed = takeHandoff(HREF);
+    if (handed.length) void loadFile(handed);
+  }, [loadFile]);
+
+  const compress = async (q = quality) => {
+    if (!file) return;
+    setWorking(true);
+    setError(null);
+    setProgress(null);
+    try {
+      const out = await compressPdf(file, q, (done, total) => setProgress({ done, total }));
+      setResult(out);
+      setDownloaded(false);
+    } catch (err) {
+      console.error(err);
+      const msg = "This PDF couldn’t be compressed. It may be damaged. Try opening and saving it again, then retry.";
+      setError(msg);
+      toast(msg);
     } finally {
-      setIsProcessing(false);
+      setWorking(false);
+      setProgress(null);
     }
   };
 
-  const handleReset = () => {
+  const reset = () => {
     setFile(null);
-    setCompressedFile(null);
+    setScan(null);
+    setResult(null);
+    setError(null);
+    setDownloaded(false);
   };
 
-  const formatBytes = (bytes: number) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
+  const nothingToShrink = scan?.images && scan.images.jpeg === 0;
 
-  if (compressedFile && file) {
-    const originalSize = file.size;
-    const newSize = compressedFile.size;
-    const reduction = originalSize > 0 ? ((originalSize - newSize) / originalSize) * 100 : 0;
-    const isSmaller = newSize < originalSize;
+  /* ---------------------------- Result ---------------------------- */
+  if (file && result) {
+    const saved = percentSaved(file.size, result.size);
+    const smaller = result.size < file.size && saved >= 1;
 
+    if (!smaller) {
+      return (
+        <Folder tab="Compress" drawer="pdf">
+          <div ref={notSmallerRef} tabIndex={-1} className="space-y-5 outline-none">
+            <InlineAlert tone="info" title="This PDF didn’t get any smaller">
+              <p>
+                Your original is <span className="font-type font-bold tabular">{formatBytes(file.size)}</span>; the
+                compressed copy came out at <span className="font-type font-bold tabular">{formatBytes(result.size)}</span>.
+                This tool shrinks the photos and scanned pages inside a PDF. Text, fonts and drawings are kept as they are, so
+                a PDF that is mostly text, or whose images are already compressed, has little to gain.
+              </p>
+            </InlineAlert>
+            <div>
+              <h2 className="text-base font-extrabold text-ink [font-stretch:110%]">What you can try</h2>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
+                {quality > LEVELS.smallest && <li>Compress again with “Smallest file”, which lowers photo quality further.</li>}
+                <li>If the PDF came from a scanner or phone, scan again at a lower resolution (150 dpi is plenty for reading).</li>
+                <li>If it was made in Word or similar, export it again with a “smaller file” or “minimum size” option.</li>
+                <li>Split off only the pages you need with the Split PDF tool.</li>
+              </ul>
+            </div>
+            <div className="flex flex-col gap-3 border-t border-rule pt-5 sm:flex-row sm:flex-wrap sm:items-center">
+              {quality > LEVELS.smallest ? (
+                <Button
+                  size="lg"
+                  onClick={() => {
+                    setQuality(LEVELS.smallest);
+                    setResult(null);
+                    void compress(LEVELS.smallest);
+                  }}
+                >
+                  <Minimize2 aria-hidden className="size-5" /> Try “Smallest file”
+                </Button>
+              ) : (
+                <Button size="lg" onClick={() => setResult(null)}>
+                  Back to settings
+                </Button>
+              )}
+              <Button variant="secondary" onClick={reset}>
+                Choose another PDF
+              </Button>
+              {result.size > file.size && (
+                <Button variant="quiet" onClick={() => downloadFile(result)} className="sm:ml-auto">
+                  Download anyway ({formatBytes(result.size)}, larger than your original)
+                </Button>
+              )}
+            </div>
+          </div>
+        </Folder>
+      );
+    }
+
+    const hitTarget = targetBytes !== null ? result.size <= targetBytes : null;
     return (
-      <div className="w-full max-w-2xl mx-auto p-6 sm:p-10 bg-white/40 backdrop-blur-xl border border-white/50 rounded-3xl shadow-xl flex flex-col items-center justify-center text-center gap-6 animate-fade-in-up">
-        <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mb-2">
-          <CheckCircle2 className="w-10 h-10 text-emerald-500" />
-        </div>
-        <h2 className="text-3xl font-bold text-foreground">Compression Complete!</h2>
-        
-        <div className="grid grid-cols-2 gap-4 w-full my-4">
-          <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-            <p className="text-xs text-secondary-foreground font-semibold uppercase tracking-wider mb-1">Original Size</p>
-            <p className="text-xl font-bold text-gray-700">{formatBytes(originalSize)}</p>
-          </div>
-          <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm relative overflow-hidden">
-            {isSmaller && (
-              <div className="absolute top-0 right-0 bg-emerald-500 text-white text-[10px] font-bold px-2 py-1 rounded-bl-lg">
-                -{reduction.toFixed(0)}%
-              </div>
-            )}
-            <p className="text-xs text-secondary-foreground font-semibold uppercase tracking-wider mb-1">New Size</p>
-            <p className={`text-xl font-bold ${isSmaller ? 'text-emerald-600' : 'text-amber-600'}`}>
-              {formatBytes(newSize)}
-            </p>
-          </div>
-        </div>
-
-        {!isSmaller && (
-          <p className="text-sm text-amber-600 bg-amber-50 px-4 py-2 rounded-lg border border-amber-200">
-            Note: This PDF could not be compressed further. Some PDFs are already heavily optimized or do not contain compressible images.
-          </p>
+      <ResultCard
+        title="Your PDF is smaller"
+        before={file.size}
+        after={result.size}
+        summary={
+          <>
+            {formatBytes(file.size - result.size)} lighter, {saved}% smaller.
+            {hitTarget === true && ` That’s ${preset?.targetLabel}.`}
+          </>
+        }
+        primary={
+          <Button
+            size="lg"
+            onClick={() => {
+              downloadFile(result);
+              setDownloaded(true);
+            }}
+          >
+            <Download aria-hidden className="size-5" />
+            Download PDF
+            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+          </Button>
+        }
+        secondary={
+          <>
+            <Button variant="secondary" onClick={() => setResult(null)}>
+              Change settings
+            </Button>
+            <ConfirmAction
+              label="Compress another"
+              confirmLabel="Clear this PDF"
+              question={downloaded ? "This PDF will be cleared from the page." : "You haven’t downloaded the smaller PDF yet."}
+              onConfirm={reset}
+            />
+          </>
+        }
+      >
+        {hitTarget === false && (
+          <InlineAlert tone="info" title={`Still not ${preset?.targetLabel}`}>
+            {quality > LEVELS.smallest
+              ? "Choose “Change settings” and try “Smallest file”. If it’s still too big, split the PDF and send it in parts."
+              : "This is as small as this tool can make it. Split the PDF and send it in parts, or scan it again at a lower resolution."}
+          </InlineAlert>
         )}
-        
-        <div className="flex gap-4 w-full mt-4">
-          <button
-            onClick={handleReset}
-            className="flex-1 py-3 px-6 rounded-xl font-bold text-foreground bg-white hover:bg-gray-50 border border-gray-200 transition-all"
-          >
-            Compress Another
-          </button>
-          <a
-            href={downloadUrl ?? undefined}
-            download={compressedFile.name}
-            className="flex-1 py-3 px-6 rounded-xl font-bold text-white bg-primary hover:bg-primary/90 shadow-lg hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
-          >
-            <Download className="w-5 h-5" /> Download PDF
-          </a>
-        </div>
-      </div>
+      </ResultCard>
     );
   }
 
+  /* ---------------------------- Empty ----------------------------- */
+  if (!file) {
+    return (
+      <Folder tab="Compress" drawer="pdf">
+        <FileDrop
+          accept={["pdf"]}
+          onFiles={loadFile}
+          title="Drop the PDF you want to make smaller"
+          hint={preset?.targetLabel ? `Aiming for ${preset.targetLabel}. Works best on scans and PDFs with photos.` : "Works best on scans and PDFs with photos."}
+          buttonLabel="Choose a PDF"
+          largeFileMB={80}
+        />
+      </Folder>
+    );
+  }
+
+  /* ---------------------------- Settings -------------------------- */
+  const info = scan?.info;
+  const status = !scan
+    ? "Checking…"
+    : info?.problem === "encrypted"
+      ? "Locked"
+      : info?.problem
+        ? "Can’t open"
+        : `${info!.pages} ${info!.pages === 1 ? "page" : "pages"}`;
+
+  const ledger = (
+    <FileLedger
+      caption="PDF to compress"
+      items={[{ id: "src", name: file.name, size: file.size, status, statusTone: info?.problem ? "error" : "neutral" }]}
+      onRemove={working ? undefined : reset}
+    />
+  );
+
+  if (!scan || info?.problem) {
+    return (
+      <Folder tab="Compress" drawer="pdf">
+        <div className="space-y-6">
+          {ledger}
+          {info?.problem && (
+            <InlineAlert title={`“${file.name}” can’t be compressed`}>
+              {info.problem === "encrypted"
+                ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then choose that copy."
+                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again."}
+            </InlineAlert>
+          )}
+        </div>
+      </Folder>
+    );
+  }
+
+  const levelLabel =
+    level === "custom" ? `Custom (${quality})` : { smallest: "Smallest file", balanced: "Balanced", best: "Best quality" }[level];
+
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-6">
-      {!file ? (
-        <div
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          className="w-full p-10 sm:p-16 border-3 border-dashed border-primary/30 rounded-3xl bg-white/30 backdrop-blur-sm hover:bg-white/50 transition-colors cursor-pointer flex flex-col items-center justify-center gap-4 group"
-        >
-          <div className="p-4 bg-primary/10 rounded-full group-hover:scale-110 transition-transform">
-            <UploadCloud className="w-10 h-10 text-primary" />
-          </div>
-          <div className="text-center">
-            <h3 className="text-xl font-bold text-foreground">Select a PDF file</h3>
-            <p className="text-sm text-secondary-foreground mt-2">Drag & drop or click to browse</p>
-          </div>
-          <input
-            type="file"
-            accept=".pdf,application/pdf"
-            className="hidden"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-          />
-        </div>
-      ) : (
-        <div className="bg-white/50 backdrop-blur-xl border border-white/50 rounded-3xl p-6 sm:p-8 shadow-xl animate-fade-in-up">
-          <div className="flex items-center gap-4 p-4 bg-white rounded-2xl border border-gray-100 shadow-sm mb-6">
-            <div className="p-3 bg-primary/10 rounded-xl shrink-0">
-              <FileText className="w-6 h-6 text-primary" />
-            </div>
-            <div className="truncate flex-1">
-              <h4 className="font-bold text-foreground truncate">{file.name}</h4>
-              <p className="text-xs text-secondary-foreground">{formatBytes(file.size)}</p>
-            </div>
-            <button 
-              onClick={handleReset}
-              className="text-xs font-semibold text-secondary-foreground hover:text-red-500 px-3 py-1.5 rounded-lg border border-gray-200 hover:bg-red-50 transition-colors shrink-0"
-            >
-              Change
-            </button>
-          </div>
-
-          <div className="space-y-4 mb-8">
-            <label className="flex justify-between items-center text-sm font-semibold text-foreground">
-              <span>Image Compression Quality</span>
-              <span className="text-primary bg-primary/10 px-2 py-0.5 rounded-md font-mono">{quality}%</span>
-            </label>
-            <input
-              type="range"
-              min="10"
-              max="90"
-              step="5"
-              value={quality}
-              onChange={(e) => setQuality(Number(e.target.value))}
-              className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-primary"
-            />
-            <p className="text-xs text-secondary-foreground leading-relaxed">
-              Lower quality results in smaller file sizes but reduced image clarity. Note: Only embedded JPEG images will be compressed.
-            </p>
-          </div>
-
-          <button
-            onClick={handleCompress}
-            disabled={isProcessing}
-            className="w-full py-4 rounded-xl font-bold text-white bg-primary hover:bg-primary/90 shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:hover:translate-y-0 flex items-center justify-center gap-2"
+    <Folder tab="Compress" drawer="pdf">
+      <Workspace
+        aside={
+          <ActionPanel
+            title="Your smaller PDF"
+            summary={[
+              { label: "Now", value: <span className="font-type tabular">{formatBytes(file.size)}</span> },
+              ...(preset?.targetLabel ? [{ label: "Aiming for", value: preset.targetLabel }] : []),
+              { label: "Level", value: levelLabel },
+              ...(scan.images
+                ? [{ label: "Images to shrink", value: <span className="font-type tabular">{scan.images.jpeg}</span> }]
+                : []),
+            ]}
+            status={
+              working && (
+                <div role="status" className="space-y-2">
+                  {progress && progress.total > 0 ? (
+                    <>
+                      <progress value={progress.done} max={progress.total} aria-label="Compression progress" />
+                      <p className="text-sm text-ink-2">
+                        Shrinking image <span className="font-type tabular">{Math.min(progress.done + 1, progress.total)}</span> of{" "}
+                        <span className="font-type tabular">{progress.total}</span> on this device…
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm text-ink-2">Reading your PDF…</p>
+                  )}
+                </div>
+              )
+            }
           >
-            {isProcessing ? (
-              <><RefreshCcw className="w-5 h-5 animate-spin" /> Compressing...</>
-            ) : (
-              <><Zap className="w-5 h-5" /> Compress PDF</>
+            <Button size="lg" onClick={() => void compress()} disabled={working}>
+              {working ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Minimize2 aria-hidden className="size-5" />}
+              {working ? "Compressing…" : "Compress PDF"}
+            </Button>
+          </ActionPanel>
+        }
+      >
+        {ledger}
+
+        <PdfPreview file={file} label="Your pages" maxPages={8} strip />
+
+        {nothingToShrink ? (
+          <InlineAlert tone="info" title="There may be little to shrink here">
+            This PDF has no photos or scanned pages this tool can compress, so it will likely stay about the same size. You can
+            still try.
+          </InlineAlert>
+        ) : (
+          <Help>
+            Only the photos and scanned pages inside the PDF get smaller: oversized ones are resized and re-saved. Text stays sharp and unchanged.
+            {scan.images && scan.images.jpeg > 0 && (
+              <>
+                {" "}
+                Found <span className="font-type font-bold text-ink-2 tabular">{scan.images.jpeg}</span>{" "}
+                {scan.images.jpeg === 1 ? "image" : "images"} to work on.
+              </>
             )}
-          </button>
+          </Help>
+        )}
+
+        <div>
+          <Segmented<Level>
+            label="How small?"
+            value={level === "custom" ? ("" as Level) : level}
+            onChange={(v) => setQuality(LEVELS[v])}
+            columns={3}
+            options={[
+              { value: "smallest", label: "Smallest file", description: "Photos resized for screens. For email and upload limits." },
+              { value: "balanced", label: "Balanced", description: "Sharp on screen and on paper. Recommended." },
+              { value: "best", label: "Best quality", description: "Print-ready photos. Saves less space." },
+            ]}
+          />
+          {level === "custom" && (
+            <Help>
+              Using your own setting: photo quality <span className="font-type font-bold text-ink-2 tabular">{quality}</span>.
+            </Help>
+          )}
         </div>
-      )}
-    </div>
+
+        <Advanced label="Exact photo quality">
+          <NumberSlider
+            label="Photo quality"
+            value={quality}
+            onChange={setQuality}
+            min={10}
+            max={90}
+            step={5}
+            help="Lower numbers make smaller files with softer photos. Very large photos are also resized: up to 1400 px on the long side at 35 or below, 2000 px up to 65, and 2800 px above. Smallest file is 30, Balanced 60, Best quality 80."
+          />
+        </Advanced>
+
+        {error && <InlineAlert>{error}</InlineAlert>}
+      </Workspace>
+    </Folder>
   );
 }

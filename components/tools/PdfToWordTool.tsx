@@ -1,84 +1,211 @@
 "use client";
 
+import React, { useCallback, useEffect, useState } from "react";
+import { Download, FileOutput, Loader2 } from "lucide-react";
+import FileDrop from "@/components/ui/FileDrop";
+import FileLedger from "@/components/ui/FileLedger";
+import ResultCard from "@/components/ui/ResultCard";
+import { Button } from "@/components/ui/Button";
+import { Folder } from "@/components/ui/Folder";
+import { ActionPanel, Workspace } from "@/components/ui/Workspace";
+import PdfPreview from "@/components/ui/PdfPreview";
+import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import { toast } from "@/components/Toaster";
-import React, { useRef, useState } from "react";
-import { UploadCloud, FileText, Download, RefreshCcw, FileType } from "lucide-react";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
+import { takeHandoff } from "@/lib/handoff";
 import { convertPdfToWord } from "@/utils/pdfToWord";
-import { downloadFile, formatBytes } from "@/utils/download";
+import { inspectPdf, type PdfInspection } from "@/utils/pdfProcessor";
+import { downloadFile } from "@/utils/download";
+import { formatBytes } from "@/utils/files";
+
+const HREF = "/pdf-to-word";
 
 export default function PdfToWordTool() {
   const [file, setFile] = useState<File | null>(null);
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [info, setInfo] = useState<PdfInspection | null>(null);
+  const [working, setWorking] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
 
-  const handleConvert = async () => {
+  useUnsavedChanges((!!file && !result) || (!!result && !downloaded));
+
+  const loadFile = useCallback(async (files: File[]) => {
+    const f = files[0];
+    if (!f) return;
+    setFile(f);
+    setInfo(null);
+    setResult(null);
+    setError(null);
+    const inspection = await inspectPdf(f);
+    setInfo(inspection);
+    if (inspection.problem) toast(`“${f.name}” can’t be opened.`);
+  }, []);
+
+  useEffect(() => {
+    const handed = takeHandoff(HREF);
+    if (handed.length) void loadFile(handed);
+  }, [loadFile]);
+
+  const convert = async () => {
     if (!file) return;
-    setIsProcessing(true);
+    setWorking(true);
+    setError(null);
+    setProgress(null);
     try {
-      const out = await convertPdfToWord(file);
+      const out = await convertPdfToWord(file, (done, total) => setProgress({ done, total }));
       setResult(out);
-    } catch (error) {
-      console.error(error);
-      toast("Conversion failed. Scanned PDFs may not have extractable text.");
+      setDownloaded(false);
+    } catch (err) {
+      console.error(err);
+      const msg = "This PDF couldn’t be converted. It may be damaged. Try opening and saving it again, then retry.";
+      setError(msg);
+      toast(msg);
     } finally {
-      setIsProcessing(false);
+      setWorking(false);
+      setProgress(null);
     }
   };
 
-  if (result) {
+  const reset = () => {
+    setFile(null);
+    setInfo(null);
+    setResult(null);
+    setError(null);
+    setDownloaded(false);
+  };
+
+  /* ---------------------------- Result ---------------------------- */
+  if (file && result) {
     return (
-      <div className="w-full max-w-2xl mx-auto bg-white/50 backdrop-blur-xl border border-white/50 rounded-3xl p-8 shadow-xl space-y-6">
-        <p className="font-bold text-lg text-center">Word document ready</p>
-        <div className="p-4 bg-white rounded-xl border flex items-center gap-3">
-          <FileType className="w-6 h-6 text-emerald-600" />
-          <div>
-            <p className="font-medium">{result.name}</p>
-            <p className="text-xs text-secondary-foreground">{formatBytes(result.size)}</p>
-          </div>
+      <ResultCard
+        title="Your Word file is ready"
+        summary="Each PDF page’s text starts on a new page. Pages that were scans show a short note instead of text."
+        primary={
+          <Button
+            size="lg"
+            onClick={() => {
+              downloadFile(result);
+              setDownloaded(true);
+            }}
+          >
+            <Download aria-hidden className="size-5" />
+            Download Word file
+            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+          </Button>
+        }
+        secondary={
+          <ConfirmAction
+            label="Convert another"
+            confirmLabel="Clear this file"
+            question={downloaded ? "This file will be cleared from the page." : "You haven’t downloaded the Word file yet."}
+            onConfirm={reset}
+          />
+        }
+      >
+        <FileLedger caption="Converted file" items={[{ id: "out", name: result.name, size: result.size, status: ".docx" }]} />
+      </ResultCard>
+    );
+  }
+
+  /* ---------------------------- Empty ----------------------------- */
+  if (!file) {
+    return (
+      <Folder tab="PDF to Word" drawer="pdf">
+        <FileDrop
+          accept={["pdf"]}
+          onFiles={loadFile}
+          title="Drop the PDF to turn into Word"
+          hint="Works with PDFs that have real text, not scans."
+          buttonLabel="Choose a PDF"
+          largeFileMB={80}
+        />
+      </Folder>
+    );
+  }
+
+  /* ---------------------------- Ready ----------------------------- */
+  const status = !info
+    ? "Checking…"
+    : info.problem === "encrypted"
+      ? "Locked"
+      : info.problem
+        ? "Can’t open"
+        : `${info.pages} ${info.pages === 1 ? "page" : "pages"}`;
+
+  const ledger = (
+    <FileLedger
+      caption="PDF to convert"
+      items={[{ id: "src", name: file.name, size: file.size, status, statusTone: info?.problem ? "error" : "neutral" }]}
+      onRemove={working ? undefined : reset}
+    />
+  );
+
+  if (!info || info.problem) {
+    return (
+      <Folder tab="PDF to Word" drawer="pdf">
+        <div className="space-y-6">
+          {ledger}
+          {info?.problem && (
+            <InlineAlert title={`“${file.name}” can’t be converted`}>
+              {info.problem === "encrypted"
+                ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then choose that copy."
+                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again."}
+            </InlineAlert>
+          )}
         </div>
-        <p className="text-xs text-secondary-foreground">Text-based PDFs convert best. Layout and images are not preserved.</p>
-        <button onClick={() => downloadFile(result)} className="w-full py-4 rounded-xl font-bold text-white bg-primary flex items-center justify-center gap-2">
-          <Download className="w-5 h-5" /> Download DOCX
-        </button>
-        <button onClick={() => { setResult(null); setFile(null); }} className="w-full py-2 text-sm text-primary">Convert another</button>
-      </div>
+      </Folder>
     );
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto space-y-6">
-      {!file ? (
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-          onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragging(false);
-            const dropped = e.dataTransfer.files?.[0];
-            if (dropped && (dropped.type === "application/pdf" || dropped.name.toLowerCase().endsWith(".pdf"))) setFile(dropped);
-          }}
-          className={`w-full p-10 border-3 border-dashed rounded-3xl cursor-pointer flex flex-col items-center gap-4 transition-colors ${isDragging ? "border-primary bg-primary/10" : "border-primary/30 bg-white/30"}`}
-        >
-          <UploadCloud className="w-10 h-10 text-primary" />
-          <p className="font-bold">Upload or drop a PDF to convert to Word</p>
-          <input ref={fileInputRef} type="file" accept=".pdf" className="hidden" onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])} />
-        </div>
-      ) : (
-        <div className="bg-white/50 backdrop-blur-xl border border-white/50 rounded-3xl p-6 shadow-xl space-y-4">
-          <div className="flex items-center gap-3 p-4 bg-white rounded-xl border">
-            <FileText className="w-5 h-5 text-primary" />
-            <span className="truncate font-medium">{file.name}</span>
-            <button onClick={() => setFile(null)} className="text-xs text-red-500 ml-auto">Change</button>
-          </div>
-          <button onClick={handleConvert} disabled={isProcessing} className="w-full py-4 rounded-xl font-bold text-white bg-primary disabled:opacity-50 flex items-center justify-center gap-2">
-            {isProcessing ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <FileType className="w-5 h-5" />}
-            {isProcessing ? "Converting..." : "Convert to Word"}
-          </button>
-        </div>
-      )}
-    </div>
+    <Folder tab="PDF to Word" drawer="pdf">
+      <Workspace
+        aside={
+          <ActionPanel
+            title="Your Word file"
+            summary={[
+              { label: "Pages", value: <span className="font-type tabular">{info.pages}</span> },
+              { label: "Format", value: "Editable .docx" },
+              { label: "Kept", value: "Text and paragraphs" },
+            ]}
+            status={
+              working && (
+                <div role="status" className="space-y-2">
+                  {progress && progress.total > 0 ? (
+                    <>
+                      <progress value={progress.done} max={progress.total} aria-label="Conversion progress" />
+                      <p className="text-sm text-ink-2">
+                        Reading page <span className="font-type tabular">{Math.min(progress.done + 1, progress.total)}</span> of{" "}
+                        <span className="font-type tabular">{progress.total}</span> on this device…
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-sm text-ink-2">Opening your PDF…</p>
+                  )}
+                </div>
+              )
+            }
+          >
+            <Button size="lg" onClick={convert} disabled={working}>
+              {working ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <FileOutput aria-hidden className="size-5" />}
+              {working ? "Converting…" : "Convert to Word"}
+            </Button>
+          </ActionPanel>
+        }
+      >
+        {ledger}
+
+        <PdfPreview file={file} label="Your pages" maxPages={8} strip />
+
+        <InlineAlert tone="info" title="What you’ll get">
+          An editable Word file with the text of every page. Layout, images, tables and fonts are not carried over, so expect
+          to tidy the formatting. Scanned pages are pictures of text and come out empty.
+        </InlineAlert>
+
+        {error && <InlineAlert>{error}</InlineAlert>}
+      </Workspace>
+    </Folder>
   );
 }

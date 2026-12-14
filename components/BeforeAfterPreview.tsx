@@ -1,115 +1,133 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, ArrowLeft } from "lucide-react";
+import { Download, SlidersHorizontal } from "lucide-react";
 import CompareSlider from "@/components/CompareSlider";
+import ResultCard from "@/components/ui/ResultCard";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { ConfirmAction } from "@/components/ui/Feedback";
+import { formatBytes } from "@/utils/files";
 
 interface BeforeAfterPreviewProps {
   original: File;
   processed: File;
-  onReset: () => void;
+  /** File name used for the download, e.g. "holiday-compressed.jpg". */
+  downloadName?: string;
+  /** Back to the Adjust step with every setting kept. */
+  onAdjust?: () => void;
+  /** Discard the image and start again (asks first). */
+  onStartOver: () => void;
+  /** Called once the visitor has downloaded the result. */
+  onDownloaded?: () => void;
+  /** Extra notes shown above the comparison (e.g. a size limit that couldn't be met). */
+  note?: React.ReactNode;
+  title?: string;
+  className?: string;
+  /** Drop the card chrome when shown inside a Folder. */
+  bare?: boolean;
 }
 
+/**
+ * An object URL for a file, revoked when the file changes or the view closes.
+ * Shared by the image tools (FormatConverter, PdfConverter, ScanToPdf).
+ */
+export function useObjectUrl(file: File | Blob | null | undefined) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!file) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing with an external resource (blob URL)
+      setUrl("");
+      return;
+    }
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url;
+}
+
+export function formatLabel(type: string): string {
+  if (type === "image/jpeg") return "JPG";
+  if (type === "image/png") return "PNG";
+  if (type === "image/webp") return "WebP";
+  return (type.split("/")[1] || "image").toUpperCase();
+}
+
+/**
+ * The image editor's last step: stamped result card with before/after sizes,
+ * a compare slider, and a download named after format and size.
+ */
 export default function BeforeAfterPreview({
   original,
   processed,
-  onReset,
+  downloadName,
+  onAdjust,
+  onStartOver,
+  onDownloaded,
+  note,
+  title = "Your image is ready",
+  className,
+  bare = false,
 }: BeforeAfterPreviewProps) {
-  const [originalUrl, setOriginalUrl] = useState("");
-  const [processedUrl, setProcessedUrl] = useState("");
+  const originalUrl = useObjectUrl(original);
+  const processedUrl = useObjectUrl(processed);
 
-  useEffect(() => {
-    const origUrl = URL.createObjectURL(original);
-    const procUrl = URL.createObjectURL(processed);
-    setOriginalUrl(origUrl);
-    setProcessedUrl(procUrl);
-
-    return () => {
-      URL.revokeObjectURL(origUrl);
-      URL.revokeObjectURL(procUrl);
-    };
-  }, [original, processed]);
-
-  const formatSize = (bytes: number) => {
-    if (bytes === 0) return "0 Bytes";
-    const k = 1024;
-    const sizes = ["Bytes", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-  };
-
-  const sizeReduction =
-    ((original.size - processed.size) / original.size) * 100;
-
-  const handleDownload = () => {
-    const link = document.createElement("a");
-    link.href = processedUrl;
-    link.download = processed.name;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  const grew = processed.size > original.size;
+  const summary = grew
+    ? `The new file is ${formatBytes(processed.size - original.size)} larger than the original. Your other changes (size, crop or format) are applied.`
+    : undefined;
 
   return (
-    <div className="glass-panel w-full max-w-5xl mx-auto rounded-2xl sm:rounded-3xl p-4 sm:p-8 flex flex-col gap-6 sm:gap-8 relative z-20">
-      <div className="flex flex-col md:flex-row justify-between items-center gap-4 sm:gap-6 text-center md:text-left bg-primary/5 p-4 sm:p-6 rounded-2xl border border-primary/20">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-primary to-emerald-400 bg-clip-text text-transparent">
-            Processing Complete! 🎉
-          </h2>
-          {sizeReduction > 0.5 ? (
-            <p className="text-base sm:text-lg text-secondary-foreground mt-2 font-medium">
-              Image size reduced by{" "}
-              <strong className="text-primary text-xl font-bold bg-white px-2 py-0.5 rounded-lg shadow-sm border border-primary/20 animate-pulse">
-                {sizeReduction.toFixed(1)}%
-              </strong>
-            </p>
-          ) : (
-            <p className="text-base sm:text-lg text-secondary-foreground mt-2 font-medium">
-              This image was already well optimized — the new file is about the
-              same size.
-              {processed.type === "image/png" && (
-                <>
-                  {" "}
-                  PNG compression is lossless; for much smaller files, try
-                  converting to <strong>WebP</strong> or <strong>JPEG</strong>{" "}
-                  in the editor&apos;s format options.
-                </>
-              )}
-            </p>
+    <ResultCard
+      className={className}
+      bare={bare}
+      title={title}
+      before={original.size}
+      after={processed.size}
+      summary={summary}
+      primary={
+        processedUrl ? (
+          <ButtonLink
+            href={processedUrl}
+            download={downloadName ?? processed.name}
+            size="lg"
+            onClick={onDownloaded}
+          >
+            <Download aria-hidden className="size-5" />
+            Download {formatLabel(processed.type)} · {formatBytes(processed.size)}
+          </ButtonLink>
+        ) : (
+          <Button size="lg" disabled>
+            Preparing download…
+          </Button>
+        )
+      }
+      secondary={
+        <>
+          {onAdjust && (
+            <Button variant="secondary" onClick={onAdjust}>
+              <SlidersHorizontal aria-hidden className="size-4" />
+              Adjust settings
+            </Button>
           )}
-        </div>
-        <div className="flex w-full md:w-auto mt-2 md:mt-0 gap-3">
-          <button
-            onClick={onReset}
-            className="group flex-1 py-3 px-4 sm:px-5 rounded-xl flex items-center justify-center gap-2 font-semibold text-foreground bg-white hover:bg-gray-50 hover:text-primary transition-all duration-300 border border-gray-200 shadow-sm hover:shadow-md text-sm sm:text-base"
-          >
-            <ArrowLeft className="w-5 h-5 transition-transform group-hover:-translate-x-1 shrink-0" />{" "}
-            Back
-          </button>
-          <button
-            onClick={handleDownload}
-            className="group relative overflow-hidden flex-[2] md:flex-none py-3 px-4 sm:px-6 rounded-xl flex items-center justify-center gap-2 font-bold text-white bg-primary hover:bg-emerald-400 animate-pulse-glow hover:-translate-y-1 transition-all duration-300 text-sm sm:text-base"
-          >
-            <span className="absolute inset-0 bg-white/20 w-full h-full -translate-x-full -skew-x-12 group-hover:animate-[shine_1s_ease-in-out]"></span>
-            <Download className="w-5 h-5 transition-transform group-hover:scale-110 relative z-10" />
-            <span className="relative z-10">Download</span>
-          </button>
-        </div>
+          <ConfirmAction
+            label="Start over"
+            confirmLabel="Discard this image"
+            question="Your image and settings will be cleared."
+            onConfirm={onStartOver}
+          />
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {note}
+        {originalUrl && processedUrl && (
+          <CompareSlider beforeUrl={originalUrl} afterUrl={processedUrl} beforeLabel="Original" afterLabel="Result" />
+        )}
+        <p className="text-sm text-ink-3">
+          Drag the handle to compare the original with the result.
+        </p>
       </div>
-
-      <CompareSlider beforeUrl={originalUrl} afterUrl={processedUrl} className="w-full" />
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-center md:text-left">
-        <div className="bg-white/80 p-4 rounded-xl border border-black/5">
-          <span className="font-semibold text-foreground">Original</span>
-          <span className="block font-mono text-sm mt-1">{formatSize(original.size)}</span>
-        </div>
-        <div className="bg-primary/10 p-4 rounded-xl border border-primary/30">
-          <span className="font-bold text-primary">Compressed</span>
-          <span className="block font-mono text-sm mt-1 text-primary">{formatSize(processed.size)}</span>
-        </div>
-      </div>
-    </div>
+    </ResultCard>
   );
 }

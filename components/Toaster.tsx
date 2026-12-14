@@ -1,14 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { cn } from "@/lib/cn";
 
 export type ToastType = "error" | "success" | "info";
+
+interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
 
 interface ToastItem {
   id: number;
   message: string;
   type: ToastType;
+  action?: ToastAction;
 }
 
 type Listener = (toast: ToastItem) => void;
@@ -16,36 +23,79 @@ type Listener = (toast: ToastItem) => void;
 let nextId = 1;
 const listeners = new Set<Listener>();
 
-/** Show a toast from anywhere (no context needed). */
-export function toast(message: string, type: ToastType = "error") {
-  const item = { id: nextId++, message, type };
+/**
+ * Show a toast from anywhere.
+ * Errors stay until dismissed (people look away; a vanished error is a lost
+ * reason). Success and info auto-dismiss, pausing while hovered or focused.
+ * Prefer an InlineAlert inside the tool for anything the user must act on;
+ * toasts are a second channel, never the only one.
+ */
+export function toast(message: string, type: ToastType = "error", action?: ToastAction) {
+  const item = { id: nextId++, message, type, action };
   listeners.forEach((l) => l(item));
 }
 
-const STYLES: Record<ToastType, { border: string; icon: React.ReactNode }> = {
-  error: {
-    border: "border-red-300",
-    icon: <AlertCircle className="w-5 h-5 text-red-500 shrink-0" />,
-  },
-  success: {
-    border: "border-emerald-300",
-    icon: <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />,
-  },
-  info: {
-    border: "border-sky-300",
-    icon: <Info className="w-5 h-5 text-sky-500 shrink-0" />,
-  },
+const ICON = {
+  error: <AlertTriangle aria-hidden className="size-5 shrink-0 text-stamp" />,
+  success: <CheckCircle2 aria-hidden className="size-5 shrink-0 text-image" />,
+  info: <Info aria-hidden className="size-5 shrink-0 text-manila-ink" />,
 };
+
+function ToastRow({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) {
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (item.type === "error" || paused) return;
+    const t = setTimeout(onDismiss, item.action ? 8000 : 5000);
+    return () => clearTimeout(t);
+  }, [item, paused, onDismiss]);
+
+  return (
+    <li
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className={cn(
+        "pointer-events-auto flex items-start gap-3 rounded-md border bg-card px-4 py-3 shadow-lift animate-folder",
+        item.type === "error" ? "border-stamp/50" : "border-rule-strong",
+      )}
+    >
+      {ICON[item.type]}
+      <p className="flex-1 text-sm font-medium leading-snug text-ink">{item.message}</p>
+      {item.action && (
+        <button
+          type="button"
+          onClick={() => {
+            item.action!.onClick();
+            onDismiss();
+          }}
+          className="target -my-1 rounded-md px-2 text-sm font-bold text-pdf underline underline-offset-2 hover:text-ink"
+        >
+          {item.action.label}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss"
+        className="target -my-1.5 -mr-2 grid place-items-center rounded-md text-ink-3 hover:bg-ink/5 hover:text-ink"
+      >
+        <X aria-hidden className="size-4" />
+      </button>
+    </li>
+  );
+}
 
 export default function Toaster() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [announcement, setAnnouncement] = useState("");
+  const regionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const listener: Listener = (item) => {
-      setToasts((prev) => [...prev, item]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== item.id));
-      }, 6000);
+      setToasts((prev) => [...prev.slice(-3), item]);
+      setAnnouncement(item.message + (item.action ? ". Action available." : ""));
     };
     listeners.add(listener);
     return () => {
@@ -53,30 +103,39 @@ export default function Toaster() {
     };
   }, []);
 
-  if (toasts.length === 0) return null;
+  const dismiss = (id: number) => {
+    const region = regionRef.current;
+    const hadFocus = region?.contains(document.activeElement);
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+    if (hadFocus) {
+      requestAnimationFrame(() => {
+        const next = region?.querySelector<HTMLButtonElement>("button");
+        if (next) next.focus();
+        else document.getElementById("main")?.focus();
+      });
+    }
+  };
 
   return (
-    <div
-      aria-live="polite"
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-md"
-    >
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          role="status"
-          className={`flex items-start gap-3 p-4 rounded-2xl bg-white/95 backdrop-blur-xl border shadow-xl animate-fade-in-up ${STYLES[t.type].border}`}
-        >
-          {STYLES[t.type].icon}
-          <p className="text-sm font-medium text-foreground flex-1">{t.message}</p>
-          <button
-            onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-            aria-label="Dismiss notification"
-            className="p-0.5 rounded hover:bg-black/5 text-secondary-foreground"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      ))}
-    </div>
+    <>
+      {/* Present from page load so announcements are reliable. */}
+      <div aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
+      <div
+        ref={regionRef}
+        role="region"
+        aria-label="Notifications"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-[150] flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      >
+        {toasts.length > 0 && (
+          <ol className="flex w-full max-w-md flex-col gap-2">
+            {toasts.map((t) => (
+              <ToastRow key={t.id} item={t} onDismiss={() => dismiss(t.id)} />
+            ))}
+          </ol>
+        )}
+      </div>
+    </>
   );
 }

@@ -1,85 +1,92 @@
+import React from "react";
 import Link from "next/link";
-import { Globe, Twitter, Linkedin } from "lucide-react";
-import { imageTools, pdfTools } from "@/lib/tools-config";
+import { Logo } from "@/components/ui/Logo";
+import { siteName } from "@/lib/seo";
+import { DRAWERS, type DrawerKey } from "@/components/site/catalog";
 
-const companyLinks = [
-  { href: "/tools", label: "All Tools" },
+const PAGES = [
+  { href: "/tools", label: "All tools" },
   { href: "/features", label: "Features" },
   { href: "/faq", label: "FAQ" },
   { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" },
 ];
 
-function FooterColumn({
-  title,
-  titleHref,
-  links,
-}: {
-  title: string;
-  titleHref?: string;
-  links: { href: string; label: string }[];
-}) {
-  return (
-    <div className="space-y-3">
-      {titleHref ? (
-        <Link href={titleHref} className="text-sm font-bold text-foreground hover:text-primary transition-colors">
-          {title}
-        </Link>
-      ) : (
-        <p className="text-sm font-bold text-foreground">{title}</p>
-      )}
-      <ul className="space-y-2">
-        {links.map((link) => (
-          <li key={link.href + link.label}>
-            <Link
-              href={link.href}
-              className="text-sm text-secondary-foreground hover:text-primary transition-colors"
-            >
-              {link.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+const tabTone: Record<DrawerKey, string> = {
+  image: "bg-image",
+  pdf: "bg-pdf",
+};
 
+/** Ink-black footer: every tool by drawer, the plain privacy line, nothing invented. */
 export default function SiteFooter() {
-  const pdfConvertLinks = pdfTools
-    .filter((t) => t.href.includes("to-pdf") || t.href === "/pdf-converter")
-    .map(({ href, title }) => ({ href, label: title }));
-  const pdfEditLinks = pdfTools
-    .filter((t) => !t.href.includes("to-pdf") && t.href !== "/pdf-converter")
-    .map(({ href, title }) => ({ href, label: title }));
-
   return (
-    <footer className="relative z-10 w-full mt-auto py-10 px-4 border-t border-primary/10 bg-white/20 backdrop-blur-sm">
-      <div className="max-w-6xl mx-auto space-y-10">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-left">
-          <FooterColumn
-            title="Image Tools"
-            titleHref="/image-tools"
-            links={imageTools.map(({ href, title }) => ({ href, label: title }))}
-          />
-          <FooterColumn title="Convert to PDF" titleHref="/pdf-tools" links={pdfConvertLinks} />
-          <FooterColumn title="Edit PDFs" titleHref="/pdf-tools" links={pdfEditLinks} />
-          <FooterColumn title="TinyTools" links={companyLinks} />
+    <footer className="bg-ink text-white/80">
+      <div className="mx-auto w-full max-w-6xl px-4 pt-12 pb-8 sm:px-6 sm:pt-16">
+        <div className="grid gap-10 md:grid-cols-12">
+          <div className="md:col-span-4">
+            <Link href="/" className="inline-flex rounded-md focus-visible:outline-marker">
+              <Logo tone="light" />
+              <span className="sr-only"> home</span>
+            </Link>
+            <p className="mt-4 max-w-[34ch] text-white/80">
+              Free image and PDF tools that work inside your browser. Your files stay on your device and are never
+              uploaded.
+            </p>
+            <p className="mt-3 text-sm text-white/60">No account. No limits. No watermark.</p>
+          </div>
+
+          {(Object.keys(DRAWERS) as DrawerKey[]).map((key) => {
+            const drawer = DRAWERS[key];
+            return (
+              <nav key={key} aria-labelledby={`footer-${key}`} className="md:col-span-3">
+                <h2 id={`footer-${key}`}>
+                  <Link
+                    href={drawer.href}
+                    className={`inline-flex rounded-t-[7px] px-3 pt-1 pb-1.5 font-type text-sm font-bold uppercase tracking-wide text-white focus-visible:outline-marker ${tabTone[key]}`}
+                  >
+                    {drawer.label}
+                  </Link>
+                </h2>
+                <ul role="list" className="border-t border-white/20 pt-2">
+                  {drawer.tools.map((tool) => (
+                    <li key={tool.href}>
+                      <Link
+                        href={tool.href}
+                        className="target inline-flex items-center py-1 text-sm text-white/80 hover:text-white hover:underline focus-visible:outline-marker"
+                      >
+                        {tool.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            );
+          })}
+
+          <nav aria-labelledby="footer-site" className="md:col-span-2">
+            <h2 id="footer-site" className="pt-1 pb-1.5 text-sm font-bold text-white">
+              {siteName}
+            </h2>
+            <ul role="list" className="border-t border-white/20 pt-2">
+              {PAGES.map((page) => (
+                <li key={page.href}>
+                  <Link
+                    href={page.href}
+                    className="target inline-flex items-center py-1 text-sm text-white/80 hover:text-white hover:underline focus-visible:outline-marker"
+                  >
+                    {page.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
 
-        <div className="flex flex-col items-center gap-4 text-center border-t border-primary/10 pt-8">
-          <p className="text-sm text-secondary-foreground/70 max-w-md leading-relaxed">
-            100% client-side processing. Your files never leave your device.
+        <div className="mt-12 flex flex-col gap-2 border-t border-white/20 pt-6 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between">
+          <p>Files are processed on your device. Nothing you open here is sent to us.</p>
+          <p>
+            © {new Date().getFullYear()} {siteName}
           </p>
-          <div className="flex items-center gap-3">
-            <a href="https://suprabhat.site" target="_blank" rel="noopener noreferrer" aria-label="Website" className="p-2 bg-white/60 hover:bg-white rounded-full shadow-sm hover:text-primary transition-all border border-primary/10">
-              <Globe className="w-4 h-4" />
-            </a>
-            <a href="https://x.com/suprabhat_3" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" className="p-2 bg-white/60 hover:bg-white rounded-full shadow-sm hover:text-primary transition-all border border-primary/10">
-              <Twitter className="w-4 h-4" />
-            </a>
-            <a href="https://www.linkedin.com/in/suprabhatt" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className="p-2 bg-white/60 hover:bg-white rounded-full shadow-sm hover:text-primary transition-all border border-primary/10">
-              <Linkedin className="w-4 h-4" />
-            </a>
-          </div>
         </div>
       </div>
     </footer>

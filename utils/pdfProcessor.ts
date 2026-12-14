@@ -1,8 +1,7 @@
-import jsPDF from 'jspdf';
 import mammoth from 'mammoth';
-import { PDFDocument, PDFArray, PDFName, PDFRawStream, StandardFonts, rgb, degrees } from 'pdf-lib';
-import { compressImage } from './imageProcessor';
+import { PDFDocument, PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, StandardFonts, rgb, degrees } from 'pdf-lib';
 import { convertHtmlToPdf, applyDefaultContentStyles } from './htmlToPdf';
+import { buildImagesPdf, canvasToBlob, decodeImage, drawToCanvas, makeThumbnail, type ImagesPdfOptions } from './imagesToPdf';
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -19,250 +18,31 @@ export interface ImageForPDF {
   file: File;
   width: number;
   height: number;
+  /** Small preview (not the full image). */
   dataUrl?: string;
 }
 
-// Page dimensions in mm (width, height)
-const PAGE_DIMENSIONS: Record<PageSize, { width: number; height: number }> = {
-  a4: { width: 210, height: 297 },
-  a3: { width: 297, height: 420 },
-  a5: { width: 148, height: 210 },
-  letter: { width: 215.9, height: 279.4 },
-};
-
 /**
- * Convert image file to base64 data URL
- */
-export const fileToDataUrl = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result;
-      if (typeof result === 'string') {
-        resolve(result);
-      } else {
-        reject(new Error('Failed to read file'));
-      }
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-};
-
-/**
- * Get image dimensions from file
- */
-export const getImageDimensions = (file: File): Promise<{ width: number; height: number }> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        resolve({ width: img.naturalWidth, height: img.naturalHeight });
-      };
-      img.onerror = reject;
-      img.src = e.target?.result as string;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-};
-
-/**
- * Prepare images for PDF conversion (with data URLs and dimensions)
+ * Prepare images for the image-to-PDF tools: upright size plus a small
+ * preview. The original file is kept; the PDF is built from it later at the
+ * size each image is actually printed (see utils/imagesToPdf.ts).
  */
 export const prepareImagesForPDF = async (files: File[]): Promise<ImageForPDF[]> => {
   return Promise.all(
     files.map(async (file) => {
-      // jsPDF only reliably decodes JPEG and PNG; re-encode anything else
-      // (WEBP, GIF, AVIF, ...) to JPEG via canvas.
-      if (file.type === 'image/jpeg' || file.type === 'image/png') {
-        const dataUrl = await fileToDataUrl(file);
-        const dimensions = await getImageDimensions(file);
-        return { file, ...dimensions, dataUrl };
-      }
-      const sourceUrl = await fileToDataUrl(file);
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const el = new Image();
-        el.onload = () => resolve(el);
-        el.onerror = () => reject(new Error(`Could not decode image: ${file.name}`));
-        el.src = sourceUrl;
-      });
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d')!;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0);
-      return {
-        file,
-        width: img.naturalWidth,
-        height: img.naturalHeight,
-        dataUrl: canvas.toDataURL('image/jpeg', 0.92),
-      };
+      const thumb = await makeThumbnail(file);
+      return { file, width: thumb.width, height: thumb.height, dataUrl: thumb.dataUrl };
     })
   );
 };
 
-/**
- * Calculate scaled dimensions to fit image on page
- */
-export const calculateScaledDimensions = (
-  imageWidth: number,
-  imageHeight: number,
-  maxWidth: number,
-  maxHeight: number
-): { width: number; height: number } => {
-  const aspectRatio = imageWidth / imageHeight;
-  let scaledWidth = maxWidth;
-  let scaledHeight = maxWidth / aspectRatio;
-
-  if (scaledHeight > maxHeight) {
-    scaledHeight = maxHeight;
-    scaledWidth = maxHeight * aspectRatio;
-  }
-
-  return { width: scaledWidth, height: scaledHeight };
-};
-
-/**
- * Create PDF from images (one image per page)
- */
-export const createPDFFromImages = async (
+/** One image per page (or a grid), sized to stay small. See buildImagesPdf. */
+export const createImagesPdf = (
   images: ImageForPDF[],
-  options: PDFOptions
-): Promise<jsPDF> => {
-  const { pageSize, orientation, margin } = options;
-  const pageDims = PAGE_DIMENSIONS[pageSize];
-  
-  // Swap dimensions if landscape
-  const pageWidth = orientation === 'landscape' ? pageDims.height : pageDims.width;
-  const pageHeight = orientation === 'landscape' ? pageDims.width : pageDims.height;
-
-  const pdf = new jsPDF({
-    orientation: orientation === 'landscape' ? 'l' : 'p',
-    unit: 'mm',
-    format: pageSize.toUpperCase(),
-  });
-
-  const contentWidth = pageWidth - 2 * margin;
-  const contentHeight = pageHeight - 2 * margin;
-
-  for (let i = 0; i < images.length; i++) {
-    const image = images[i];
-    if (!image.dataUrl) continue;
-
-    // Add new page after first image
-    if (i > 0) {
-      pdf.addPage();
-    }
-
-    // Calculate scaled dimensions
-    const scaled = calculateScaledDimensions(
-      image.width,
-      image.height,
-      contentWidth,
-      contentHeight
-    );
-
-    // Center the image on the page
-    const x = margin + (contentWidth - scaled.width) / 2;
-    const y = margin + (contentHeight - scaled.height) / 2;
-
-    // Add image to PDF
-    pdf.addImage(
-      image.dataUrl,
-      image.dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG',
-      x,
-      y,
-      scaled.width,
-      scaled.height
-    );
-  }
-
-  return pdf;
-};
-
-/**
- * Create PDF with multiple images on a single page (organized in grid)
- */
-export const createGridPDF = async (
-  images: ImageForPDF[],
-  options: PDFOptions,
-  imagesPerRow: number = 2
-): Promise<jsPDF> => {
-  const { pageSize, orientation, margin } = options;
-  const pageDims = PAGE_DIMENSIONS[pageSize];
-
-  const pageWidth = orientation === 'landscape' ? pageDims.height : pageDims.width;
-  const pageHeight = orientation === 'landscape' ? pageDims.width : pageDims.height;
-
-  const pdf = new jsPDF({
-    orientation: orientation === 'landscape' ? 'l' : 'p',
-    unit: 'mm',
-    format: pageSize.toUpperCase(),
-  });
-
-  const contentWidth = pageWidth - 2 * margin;
-  const contentHeight = pageHeight - 2 * margin;
-
-  const cellWidth = contentWidth / imagesPerRow;
-  const padding = 2;
-
-  let imagesOnPage = 0;
-  // At least one row per page; size rows so the grid always fits the page.
-  const rowsPerPage = Math.max(1, Math.floor(contentHeight / cellWidth));
-  const cellHeight = Math.min(cellWidth, contentHeight / rowsPerPage);
-  const imagesPerPage = imagesPerRow * rowsPerPage;
-
-  for (let i = 0; i < images.length; i++) {
-    const image = images[i];
-    if (!image.dataUrl) continue;
-
-    // Add new page if needed
-    if (imagesOnPage > 0 && imagesOnPage % imagesPerPage === 0) {
-      pdf.addPage();
-      imagesOnPage = 0;
-    }
-
-    const row = Math.floor(imagesOnPage / imagesPerRow);
-    const col = imagesOnPage % imagesPerRow;
-
-    const maxImgWidth = cellWidth - 2 * padding;
-    const maxImgHeight = cellHeight - 2 * padding;
-
-    const scaled = calculateScaledDimensions(
-      image.width,
-      image.height,
-      maxImgWidth,
-      maxImgHeight
-    );
-
-    const x = margin + col * cellWidth + (cellWidth - scaled.width) / 2;
-    const y = margin + row * cellHeight + (cellHeight - scaled.height) / 2;
-
-    pdf.addImage(
-      image.dataUrl,
-      image.dataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG',
-      x,
-      y,
-      scaled.width,
-      scaled.height
-    );
-
-    imagesOnPage++;
-  }
-
-  return pdf;
-};
-
-/**
- * Download PDF file
- */
-export const downloadPDF = (pdf: jsPDF, filename: string = 'images.pdf'): void => {
-  pdf.save(filename);
-};
+  options: ImagesPdfOptions,
+  filename?: string,
+  onProgress?: (done: number, total: number) => void
+): Promise<File> => buildImagesPdf(images, options, filename, onProgress);
 
 export async function mergePdfs(files: File[]): Promise<File> {
   const mergedPdf = await PDFDocument.create();
@@ -275,7 +55,7 @@ export async function mergePdfs(files: File[]): Promise<File> {
   }
 
   const pdfBytes = await mergedPdf.save();
-  return new File([pdfBytes as any], 'merged_document.pdf', { type: 'application/pdf' });
+  return new File([pdfBytes as BlobPart], 'merged_document.pdf', { type: 'application/pdf' });
 }
 
 export function isDocxFile(file: File): boolean {
@@ -338,6 +118,8 @@ export interface PageNumberOptions {
   footerText?: string;
   startNumber?: number;
   fontSize?: number;
+  /** Leave the first page (a cover) unnumbered; numbering starts on page 2. */
+  skipFirstPage?: boolean;
 }
 
 export interface SplitRange {
@@ -374,7 +156,7 @@ export async function splitPdf(file: File, mode: 'each' | 'ranges', ranges?: Spl
     throw new Error('Please specify at least one page range.');
   }
 
-  ranges.forEach((range, idx) => {
+  ranges.forEach((range) => {
     if (range.start < 1 || range.end > pageCount || range.start > range.end) {
       throw new Error(`Invalid range ${range.start}-${range.end}. PDF has ${pageCount} pages.`);
     }
@@ -438,6 +220,7 @@ export async function addPageNumbersAndHeaders(
     footerText = '',
     startNumber = 1,
     fontSize = 10,
+    skipFirstPage = false,
   } = options;
 
   const pdfDoc = await PDFDocument.load(await file.arrayBuffer());
@@ -445,8 +228,9 @@ export async function addPageNumbersAndHeaders(
   const pages = pdfDoc.getPages();
 
   pages.forEach((page, i) => {
+    if (skipFirstPage && i === 0) return;
     const { width, height } = page.getSize();
-    const pageNum = String(startNumber + i);
+    const pageNum = String(startNumber + i - (skipFirstPage ? 1 : 0));
     const margin = 30;
     const textWidth = font.widthOfTextAtSize(pageNum, fontSize);
 
@@ -497,62 +281,291 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function compressPdf(file: File, quality: number): Promise<File> {
-  const arrayBuffer = await file.arrayBuffer();
-  const pdfDoc = await PDFDocument.load(arrayBuffer);
+function filterNamesOf(dict: PDFDict): string[] | null {
+  const filter = dict.get(PDFName.of('Filter'));
+  if (filter instanceof PDFName) return [filter.decodeText()];
+  if (filter instanceof PDFArray) return filter.asArray().map((f) => (f instanceof PDFName ? f.decodeText() : ''));
+  return filter === undefined ? [] : null;
+}
 
-  const enumerateImages = pdfDoc.context.enumerateIndirectObjects();
-  
-  for (const [ref, pdfObject] of enumerateImages) {
-    if (!(pdfObject instanceof PDFRawStream)) continue;
-    
-    const dict = pdfObject.dict;
-    const subtype = dict.get(PDFName.of('Subtype'));
-    if (subtype !== PDFName.of('Image')) continue;
+/** Colour components of an image's colour space, or null if we shouldn't touch it (CMYK, indexed, Lab…). */
+function colorComponents(doc: PDFDocument, dict: PDFDict): 1 | 3 | null {
+  const cs = doc.context.lookup(dict.get(PDFName.of('ColorSpace')));
+  if (cs instanceof PDFName) {
+    const name = cs.decodeText();
+    return name === 'DeviceRGB' ? 3 : name === 'DeviceGray' ? 1 : null;
+  }
+  if (cs instanceof PDFArray && cs.size() >= 2) {
+    const kind = cs.lookup(0);
+    if (!(kind instanceof PDFName) || kind.decodeText() !== 'ICCBased') return null;
+    const profile = cs.lookup(1);
+    const dictOf = profile instanceof PDFRawStream ? profile.dict : null;
+    const n = dictOf?.lookup(PDFName.of('N'));
+    const value = n instanceof PDFNumber ? n.asNumber() : 0;
+    return value === 3 ? 3 : value === 1 ? 1 : null;
+  }
+  return null;
+}
 
-    const filter = dict.get(PDFName.of('Filter'));
-
-    // The Filter entry may be a single name or an array of names
-    // (e.g. [FlateDecode, DCTDecode]). We handle JPEG images (DCTDecode as
-    // the final filter), inflating any preceding FlateDecode pass ourselves.
-    let filterNames: string[];
-    if (filter instanceof PDFName) {
-      filterNames = [filter.decodeText()];
-    } else if (filter instanceof PDFArray) {
-      filterNames = filter.asArray().map((f) => (f instanceof PDFName ? f.decodeText() : ''));
-    } else {
-      continue;
+/** Undo PNG row predictors (Predictor 10–15) on 8-bit samples. */
+function unpredictPng(data: Uint8Array, columns: number, colors: number): Uint8Array | null {
+  const rowLen = columns * colors;
+  const stride = rowLen + 1;
+  if (data.length % stride !== 0) return null;
+  const rows = data.length / stride;
+  const out = new Uint8Array(rows * rowLen);
+  for (let y = 0; y < rows; y++) {
+    const type = data[y * stride];
+    const src = y * stride + 1;
+    const dst = y * rowLen;
+    for (let x = 0; x < rowLen; x++) {
+      const raw = data[src + x];
+      const left = x >= colors ? out[dst + x - colors] : 0;
+      const up = y > 0 ? out[dst - rowLen + x] : 0;
+      const upLeft = y > 0 && x >= colors ? out[dst - rowLen + x - colors] : 0;
+      let v: number;
+      switch (type) {
+        case 0: v = raw; break;
+        case 1: v = raw + left; break;
+        case 2: v = raw + up; break;
+        case 3: v = raw + ((left + up) >> 1); break;
+        case 4: {
+          const p = left + up - upLeft;
+          const pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - upLeft);
+          v = raw + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft);
+          break;
+        }
+        default: return null;
+      }
+      out[dst + x] = v & 0xff;
     }
+  }
+  return out;
+}
 
-    if (filterNames[filterNames.length - 1] !== 'DCTDecode') continue;
-    const preFilters = filterNames.slice(0, -1);
-    if (!preFilters.every((f) => f === 'FlateDecode')) continue;
+/** Longest side (px) an embedded image is allowed to keep, by quality. */
+export function maxImageSideFor(quality: number): number {
+  if (quality <= 35) return 1400; // ~120 dpi on a full A4 page
+  if (quality <= 65) return 2000; // ~170 dpi
+  return 2800; // ~240 dpi
+}
 
+const intOf = (dict: PDFDict, key: string): number => {
+  const v = dict.lookup(PDFName.of(key));
+  return v instanceof PDFNumber ? v.asNumber() : 0;
+};
+
+/**
+ * Make a PDF smaller by re-saving its photos and scanned pages: each image is
+ * scaled down to a sensible resolution for the chosen quality and saved as
+ * JPEG. Text, fonts and drawings are untouched. Images are only replaced
+ * when the new version is actually smaller.
+ */
+export async function compressPdf(
+  file: File,
+  quality: number,
+  onProgress?: (done: number, total: number) => void,
+  options: { maxSide?: number } = {}
+): Promise<File> {
+  const pdfDoc = await PDFDocument.load(await file.arrayBuffer());
+  const maxSide = options.maxSide ?? maxImageSideFor(quality);
+  const jpegQuality = Math.min(0.95, Math.max(0.1, quality / 100));
+
+  const images = pdfDoc.context
+    .enumerateIndirectObjects()
+    .filter(
+      ([, obj]) => obj instanceof PDFRawStream && obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Image')
+    ) as [unknown, PDFRawStream][];
+  const total = images.length;
+  onProgress?.(0, total);
+
+  for (let i = 0; i < images.length; i++) {
+    onProgress?.(i, total);
+    const stream = images[i][1];
+    const dict = stream.dict;
     try {
-      let imageBytes: Uint8Array = pdfObject.contents;
-      for (const _ of preFilters) {
-        imageBytes = await inflate(imageBytes);
+      if (dict.get(PDFName.of('ImageMask')) || dict.get(PDFName.of('Decode')) || dict.get(PDFName.of('Mask'))) continue;
+      const width = intOf(dict, 'Width');
+      const height = intOf(dict, 'Height');
+      if (width < 48 || height < 48 || stream.contents.length < 12 * 1024) continue;
+      const comps = colorComponents(pdfDoc, dict);
+      if (!comps) continue;
+      const filters = filterNamesOf(dict);
+      if (!filters) continue;
+
+      let canvas: HTMLCanvasElement;
+      if (filters.at(-1) === 'DCTDecode' && filters.slice(0, -1).every((f) => f === 'FlateDecode')) {
+        // JPEG photo (possibly wrapped in Flate).
+        let bytes: Uint8Array = stream.contents;
+        for (let k = 0; k < filters.length - 1; k++) bytes = await inflate(bytes);
+        const decoded = await decodeImage(new Blob([bytes as BlobPart], { type: 'image/jpeg' }));
+        try {
+          const s = Math.min(1, maxSide / Math.max(decoded.width, decoded.height));
+          canvas = drawToCanvas(decoded.image, Math.max(1, Math.round(decoded.width * s)), Math.max(1, Math.round(decoded.height * s)));
+        } finally {
+          decoded.release();
+        }
+      } else if (filters.length === 1 && filters[0] === 'FlateDecode' && intOf(dict, 'BitsPerComponent') === 8) {
+        // Lossless raster (PNG-like), common in scans and screenshots.
+        let raw = await inflate(stream.contents);
+        const parms = pdfDoc.context.lookup(dict.get(PDFName.of('DecodeParms')));
+        if (parms instanceof PDFDict) {
+          const predictor = intOf(parms, 'Predictor');
+          if (predictor >= 10) {
+            const colors = intOf(parms, 'Colors') || 1;
+            const columns = intOf(parms, 'Columns') || 1;
+            if (colors !== comps || columns !== width) continue;
+            const un = unpredictPng(raw, columns, colors);
+            if (!un) continue;
+            raw = un;
+          } else if (predictor > 1) continue;
+        }
+        if (raw.length < width * height * comps) continue;
+        const full = document.createElement('canvas');
+        full.width = width;
+        full.height = height;
+        const fctx = full.getContext('2d');
+        if (!fctx) continue;
+        const data = fctx.createImageData(width, height);
+        const px = data.data;
+        for (let p = 0, q = 0; p < width * height; p++, q += comps) {
+          const o = p * 4;
+          if (comps === 3) {
+            px[o] = raw[q]; px[o + 1] = raw[q + 1]; px[o + 2] = raw[q + 2];
+          } else {
+            px[o] = px[o + 1] = px[o + 2] = raw[q];
+          }
+          px[o + 3] = 255;
+        }
+        fctx.putImageData(data, 0, 0);
+        const s = Math.min(1, maxSide / Math.max(width, height));
+        canvas = drawToCanvas(full, Math.max(1, Math.round(width * s)), Math.max(1, Math.round(height * s)));
+        full.width = full.height = 0;
+      } else {
+        continue;
       }
 
-      const blob = new Blob([imageBytes as any], { type: 'image/jpeg' });
-      const imageFile = new File([blob], 'image.jpg', { type: 'image/jpeg' });
+      const blob = await canvasToBlob(canvas, 'image/jpeg', jpegQuality);
+      const newW = canvas.width;
+      const newH = canvas.height;
+      canvas.width = canvas.height = 0;
+      const next = new Uint8Array(await blob.arrayBuffer());
+      if (next.length >= stream.contents.length * 0.95) continue;
 
-      const compressedImageFile = await compressImage(imageFile, quality, 'image/jpeg');
-      const compressedBytes = new Uint8Array(await compressedImageFile.arrayBuffer());
-      // Keep the original if recompression didn't actually shrink the image
-      if (compressedBytes.length >= imageBytes.length) continue;
-
-      (pdfObject as any).contents = compressedBytes;
-      dict.set(PDFName.of('Length'), pdfDoc.context.obj(compressedBytes.length));
-      // The stream is now plain JPEG bytes
+      (stream as unknown as { contents: Uint8Array }).contents = next;
+      dict.set(PDFName.of('Length'), pdfDoc.context.obj(next.length));
       dict.set(PDFName.of('Filter'), PDFName.of('DCTDecode'));
+      dict.set(PDFName.of('Width'), pdfDoc.context.obj(newW));
+      dict.set(PDFName.of('Height'), pdfDoc.context.obj(newH));
+      dict.set(PDFName.of('BitsPerComponent'), pdfDoc.context.obj(8));
+      // The browser always writes colour JPEGs.
+      dict.set(PDFName.of('ColorSpace'), PDFName.of('DeviceRGB'));
       dict.delete(PDFName.of('DecodeParms'));
     } catch (error) {
-      console.warn(`Failed to compress image stream at ref ${ref}, skipping:`, error);
+      console.warn('Skipped an image that could not be recompressed:', error);
     }
   }
 
-  const pdfBytes = await pdfDoc.save({ useObjectStreams: false });
-  const newName = file.name.replace(/\.[^/.]+$/, "") + "_compressed.pdf";
-  return new File([pdfBytes as any], newName, { type: 'application/pdf' });
+  onProgress?.(total, total);
+  const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
+  const newName = file.name.replace(/\.[^/.]+$/, '') + '_compressed.pdf';
+  return new File([pdfBytes as BlobPart], newName, { type: 'application/pdf' });
+}
+
+/* ------------------------------------------------------------------ */
+/* Small read-only helpers for the PDF tool UIs                        */
+/* ------------------------------------------------------------------ */
+
+export interface PdfInspection {
+  pages: number;
+  /** Why the file can't be used, if it can't. */
+  problem?: 'encrypted' | 'unreadable';
+}
+
+/** Page count plus a plain reason when the PDF can't be opened. Never throws. */
+export async function inspectPdf(file: File): Promise<PdfInspection> {
+  try {
+    const pdf = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+    return { pages: pdf.getPageCount() };
+  } catch (error) {
+    const message = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+    return { pages: 0, problem: /encrypt/i.test(message) ? 'encrypted' : 'unreadable' };
+  }
+}
+
+/**
+ * How many embedded images compressPdf can actually shrink (JPEG photos and
+ * scans), out of all images in the file. Lets the UI say up front when a PDF
+ * has nothing to compress.
+ */
+export async function countCompressibleImages(file: File): Promise<{ jpeg: number; images: number }> {
+  const pdfDoc = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+  let jpeg = 0;
+  let images = 0;
+  for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFRawStream)) continue;
+    if (obj.dict.get(PDFName.of('Subtype')) !== PDFName.of('Image')) continue;
+    images++;
+    const d = obj.dict;
+    if (d.get(PDFName.of('ImageMask')) || d.get(PDFName.of('Decode')) || d.get(PDFName.of('Mask'))) continue;
+    if (intOf(d, 'Width') < 48 || intOf(d, 'Height') < 48 || obj.contents.length < 12 * 1024) continue;
+    if (!colorComponents(pdfDoc, d)) continue;
+    const names = filterNamesOf(d);
+    if (!names) continue;
+    const isJpeg = names.at(-1) === 'DCTDecode' && names.slice(0, -1).every((f) => f === 'FlateDecode');
+    const isRaster = names.length === 1 && names[0] === 'FlateDecode' && intOf(d, 'BitsPerComponent') === 8;
+    if (isJpeg || isRaster) jpeg++;
+  }
+  return { jpeg, images };
+}
+
+/** Copy the given pages (0-based, in the order given) into one new PDF. */
+export async function extractPages(file: File, indices: number[], filename?: string): Promise<File> {
+  const src = await PDFDocument.load(await file.arrayBuffer());
+  const dst = await PDFDocument.create();
+  const pages = await dst.copyPages(src, indices);
+  pages.forEach((page) => dst.addPage(page));
+  const bytes = await dst.save();
+  const baseName = file.name.replace(/\.[^/.]+$/, '');
+  return new File([bytes as BlobPart], filename ?? `${baseName}_pages.pdf`, { type: 'application/pdf' });
+}
+
+/** Several new PDFs from one source, loading the source only once. */
+export async function extractPageGroups(
+  file: File,
+  groups: { indices: number[]; filename: string }[]
+): Promise<File[]> {
+  const src = await PDFDocument.load(await file.arrayBuffer());
+  const out: File[] = [];
+  for (const group of groups) {
+    const dst = await PDFDocument.create();
+    const pages = await dst.copyPages(src, group.indices);
+    pages.forEach((page) => dst.addPage(page));
+    const bytes = await dst.save();
+    out.push(new File([bytes as BlobPart], group.filename, { type: 'application/pdf' }));
+  }
+  return out;
+}
+
+/**
+ * Build a PDF from a page plan: any subset of pages, in any order, each
+ * turned by a quarter-turn amount *added* to the rotation it already has,
+ * so the result matches what the page thumbnails show.
+ */
+export async function arrangePdfPages(
+  file: File,
+  plan: { index: number; turn: 0 | 90 | 180 | 270 }[]
+): Promise<File> {
+  if (plan.length === 0) throw new Error('Keep at least one page.');
+  const src = await PDFDocument.load(await file.arrayBuffer());
+  const dst = await PDFDocument.create();
+  const pages = await dst.copyPages(src, plan.map((p) => p.index));
+  pages.forEach((page, i) => {
+    const turn = plan[i].turn;
+    if (turn) page.setRotation(degrees((page.getRotation().angle + turn) % 360));
+    dst.addPage(page);
+  });
+  const bytes = await dst.save();
+  const newName = file.name.replace(/\.[^/.]+$/, '') + '_edited.pdf';
+  return new File([bytes as BlobPart], newName, { type: 'application/pdf' });
 }

@@ -1,218 +1,315 @@
 import React from "react";
 import Link from "next/link";
-import {
-  Lock,
-  Database,
-  EyeOff,
-  ShieldCheck,
-  Cookie,
-  BarChart3,
-  WifiOff,
-  Mail,
-  ArrowRight,
-} from "lucide-react";
-import SiteNav from "@/components/SiteNav";
-import SiteFooter from "@/components/SiteFooter";
-import Breadcrumbs from "@/components/Breadcrumbs";
-import JsonLd from "@/components/JsonLd";
-import { buildPageMetadata, breadcrumbLd } from "@/lib/seo";
+import LegalPage, { LEGAL_LINK as LINK, LEGAL_LIST as LIST, type LegalSection } from "@/components/site/LegalPage";
+import { ButtonLink } from "@/components/ui/Button";
+import { buildPageMetadata, siteName } from "@/lib/seo";
 
 export const metadata = buildPageMetadata({
-  title: "Privacy — Your Files Never Leave Your Device",
+  title: "Privacy Policy — Your Files Never Leave Your Device",
   description:
-    "TinyTools' full privacy policy: zero file uploads, zero storage, no accounts, no invasive tracking. Read exactly what happens (and doesn't) when you use our image and PDF tools.",
-  keywords: [
-    "private image tool",
-    "no upload pdf tools",
-    "privacy first file tools",
-    "client-side processing privacy",
-  ],
+    "TinyTools privacy policy: files are processed in your browser and never uploaded or stored. No accounts, no cookies, no analytics or advertising. What happens, and what doesn’t.",
+  keywords: ["private image tool", "no upload pdf tools", "privacy first file tools", "client-side processing privacy"],
   path: "/privacy",
 });
 
+const UPDATED = "14 December 2026";
+
 const BREADCRUMBS = [
   { name: "Home", href: "/" },
-  { name: "Privacy", href: "/privacy" },
+  { name: "Privacy Policy", href: "/privacy" },
 ];
 
-const AT_A_GLANCE = [
-  { label: "Files uploaded", value: "Never" },
-  { label: "Files stored by us", value: "Never" },
-  { label: "Account required", value: "No" },
-  { label: "Ad trackers", value: "None" },
-  { label: "Watermarks", value: "None" },
-  { label: "Works offline", value: "Yes" },
+const SUMMARY = [
+  { label: "Your files uploaded", value: "Never" },
+  { label: "Your files stored by us", value: "Never" },
+  { label: "Account needed", value: "No" },
+  { label: "Cookies", value: "None" },
+  { label: "Analytics or ads", value: "None" },
+  { label: "Data sold or shared", value: "Never" },
+];
+
+const CONTACT = (
+  <a href="https://suprabhat.site" target="_blank" rel="noopener noreferrer" className={LINK}>
+    suprabhat.site
+  </a>
+);
+
+const SECTIONS: LegalSection[] = [
+  {
+    id: "who",
+    title: "Who we are and what this covers",
+    body: (
+      <>
+        <p>
+          {siteName} is a free set of image and PDF tools run by an independent developer (“we”, “us”). This policy
+          explains what information is and isn’t handled when you visit the website or use any of its tools, including
+          the tool pages, the image and PDF hubs and the task pages such as “compress image to 100 KB”.
+        </p>
+        <p>
+          By design we collect almost nothing. Where this policy says we don’t do something, that’s because the site is
+          built so it can’t, not just because we promise not to.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "files",
+    title: "Your files stay on your device",
+    body: (
+      <>
+        <p>
+          When you use a tool, your file is not sent over the internet. Opening a tool page downloads a small program to
+          your browser, and that program does the work (reading, compressing, resizing, converting, merging, splitting)
+          using your device’s own processor and memory, inside the browser’s security sandbox.
+        </p>
+        <p>
+          This applies to everything you open in a tool: the file itself, its name, its contents, any text, faces or
+          signatures in it, and any hidden details it carries, such as photo location (EXIF) data or PDF metadata. None
+          of it reaches us.
+        </p>
+        <p>
+          When you press Download, the browser saves the result from the page’s memory into your downloads folder. If
+          you choose a file on the homepage and then pick a tool, the file is handed to that tool in the page’s memory,
+          not sent anywhere. Closing or reloading the tab releases everything. There’s no cloud copy to store, leak or
+          “delete after 24 hours”.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "camera",
+    title: "Camera and clipboard",
+    body: (
+      <>
+        <p>
+          <strong className="text-ink">Camera.</strong> Scan to PDF can use your camera, but only after you press the
+          button to start it and your browser asks for your permission. The camera picture is shown and captured inside
+          the page and is never recorded, streamed or uploaded. The camera turns off when you finish, leave the page or
+          close the tab. You can refuse or withdraw camera permission at any time in your browser’s site settings, and
+          choose photos from your device instead.
+        </p>
+        <p>
+          <strong className="text-ink">Clipboard.</strong> Some tools let you paste an image. The page only sees what you
+          paste, at the moment you paste it, and treats it like any other file you chose: it stays on your device.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "network",
+    title: "What does travel over the internet",
+    body: (
+      <>
+        <p>
+          The pages, fonts and the tools’ code come to your device from our website. Some tools load extra code from our
+          site when they start, such as the PDF reader behind page previews or the iPhone photo (HEIC) converter. In
+          every case this is code coming to your device; your file is not part of the request.
+        </p>
+        <p>
+          One exception you control: if you convert HTML or Markdown that links to images or stylesheets on other
+          websites, your browser fetches those from the sites you linked, as it would for any web page. Those sites see
+          that request under their own privacy policies. Content you paste or type directly is not sent anywhere.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "collect",
+    title: "What we don’t collect",
+    body: (
+      <ul className={LIST}>
+        <li>Your files, file names or what’s in them. They never reach us.</li>
+        <li>Accounts, names, emails, passwords or phone numbers. There’s nothing to sign up for.</li>
+        <li>Payment details. Everything is free.</li>
+        <li>Camera images or video.</li>
+        <li>Your precise location, contacts, or anything on your device beyond the file you choose to open in a tool.</li>
+        <li>Browsing behaviour: no analytics, heatmaps, session recordings or fingerprinting.</li>
+      </ul>
+    ),
+  },
+  {
+    id: "cookies",
+    title: "Cookies and browser storage",
+    body: (
+      <>
+        <p>
+          The site sets no cookies of any kind: no advertising, analytics, tracking or preference cookies. It also
+          doesn’t save anything in your browser’s local storage, session storage or databases. That’s why there’s no
+          cookie banner: there is nothing to consent to.
+        </p>
+        <p>
+          Your browser may keep its own ordinary cache of the site’s pages and code so they load faster next time. That
+          cache is managed by your browser, holds no files you processed, and you can clear it at any time.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "logs",
+    title: "Server and hosting logs",
+    body: (
+      <>
+        <p>
+          The website is delivered by a hosting provider. Like any website, the provider’s servers may automatically
+          record standard technical details of each page request, such as your IP address, the page requested, the date
+          and time, and your browser type. This is needed to deliver the site, keep it secure and stop abuse.
+        </p>
+        <p>
+          These logs never contain your files, because your files are never sent. We don’t use them to build profiles,
+          we don’t combine them with other data, and they are kept only as long as the hosting provider’s standard
+          retention period.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "sharing",
+    title: "Sharing and selling",
+    body: (
+      <p>
+        We don’t sell, rent, trade or share personal information with anyone, including advertisers and data brokers.
+        The only third party involved in running the site is the hosting provider described above, which processes
+        request logs to deliver the site. We would disclose information only if required by law, and the only
+        information we could ever have is those technical logs.
+      </p>
+    ),
+  },
+  {
+    id: "third-party",
+    title: "Links to other websites",
+    body: (
+      <p>
+        The site may link to other websites, such as the developer’s own site. Once you leave {siteName}, the other
+        site’s privacy policy applies, and we’re not responsible for how it handles your information.
+      </p>
+    ),
+  },
+  {
+    id: "security",
+    title: "Security",
+    body: (
+      <>
+        <p>
+          The site is served over HTTPS, so pages and code reach you encrypted and unaltered. Because your files never
+          leave your device, the safest thing about them is that there’s no copy anywhere else to break into.
+        </p>
+        <p>
+          Your files are as safe as your own device. If you use a shared or public computer, remember to remove the
+          downloaded results from its downloads folder when you’re done.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "children",
+    title: "Children",
+    body: (
+      <p>
+        The site is a general tool, not aimed at children, and it doesn’t knowingly collect personal information from
+        anyone, including children under 13 (or the minimum age in your country). Because no accounts or personal
+        details are collected, there is no child’s data for us to hold.
+      </p>
+    ),
+  },
+  {
+    id: "rights",
+    title: "Your rights",
+    body: (
+      <>
+        <p>
+          Depending on where you live, laws such as the GDPR and UK GDPR, the California Consumer Privacy Act (CCPA/CPRA)
+          and India’s Digital Personal Data Protection Act give you rights over your personal data: to know what is
+          held, to get a copy, to correct or delete it, to object to or restrict its use, and not to be discriminated
+          against for using these rights.
+        </p>
+        <p>
+          We respect all of these rights. In practice we hold no personal data linked to you: no account, no files, no
+          profile. The only possible personal data is an IP address in temporary hosting logs. If you’d like to ask
+          about it, or make any other privacy request, contact us via {CONTACT}. You can also complain to the data
+          protection authority where you live.
+        </p>
+        <p>
+          The legal basis for processing those technical logs, where the GDPR applies, is our legitimate interest in
+          delivering a secure, working website.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "international",
+    title: "International visitors",
+    body: (
+      <p>
+        The site can be used from anywhere. Your files are processed wherever your device is, so they never cross a
+        border. Hosting providers may run servers in several countries, so the technical request logs described above
+        may be handled outside the country you’re in.
+      </p>
+    ),
+  },
+  {
+    id: "check",
+    title: "Check it yourself",
+    body: (
+      <p>
+        Open your browser’s developer tools (F12 on Windows, ⌘ ⌥ I on a Mac), choose the Network tab, and run any tool
+        with a file. You’ll see the page fetching its own code, but no request that carries your file, however large it
+        is. You can also load a tool, run it once, then turn off your internet connection: it keeps working on the next
+        file.
+      </p>
+    ),
+  },
+  {
+    id: "changes",
+    title: "Changes to this policy",
+    body: (
+      <p>
+        If the site changes in a way that affects your privacy, such as adding a feature that needs to send data
+        somewhere, this policy will be updated before that change goes live and the date at the top will change. We will
+        never quietly start uploading files.
+      </p>
+    ),
+  },
+  {
+    id: "contact",
+    title: "Contact",
+    body: (
+      <p>
+        If anything here is unclear, or you think the site behaves differently from what’s described, get in touch via{" "}
+        {CONTACT}. See also the{" "}
+        <Link href="/terms" className={LINK}>
+          Terms and Conditions
+        </Link>
+        .
+      </p>
+    ),
+  },
 ];
 
 export default function Privacy() {
   return (
-    <main className="min-h-screen bg-background relative overflow-hidden flex flex-col font-sans">
-      <JsonLd data={breadcrumbLd(BREADCRUMBS)} />
-
-      <div className="absolute inset-0 bg-grid-pattern pointer-events-none z-0"></div>
-      <div className="absolute bottom-[-10%] left-[-10%] w-150 h-150 bg-emerald-200/50 rounded-full mix-blend-multiply filter blur-[120px] animate-blob z-0"></div>
-      <div className="absolute top-[-10%] right-[-10%] w-125 h-125 bg-primary/20 rounded-full mix-blend-multiply filter blur-[120px] animate-blob animation-delay-2000 z-0"></div>
-
-      <SiteNav />
-
-      <div className="relative z-10 w-full max-w-4xl mx-auto px-4 pt-4 pb-16 sm:pb-24 flex flex-col gap-12 sm:gap-16">
-        <Breadcrumbs items={BREADCRUMBS} />
-
-        <header className="text-center space-y-4 animate-fade-in-up">
-          <div className="inline-flex items-center justify-center p-4 bg-primary/10 rounded-full mb-4">
-            <Lock className="w-10 h-10 text-primary" />
-          </div>
-          <h1 className="text-4xl sm:text-6xl font-black tracking-tighter text-foreground">
-            Total Privacy, <br />
-            <span className="bg-linear-to-r from-primary via-emerald-400 to-teal-400 bg-clip-text text-transparent">
-              By Design.
-            </span>
-          </h1>
-          <p className="text-lg sm:text-xl text-secondary-foreground mx-auto font-medium max-w-2xl">
-            We built TinyTools with a radical premise: what if we didn&apos;t
-            collect any data at all? Here&apos;s the complete picture of what
-            happens — and what never happens — when you use our tools.
+    <LegalPage
+      breadcrumbs={BREADCRUMBS}
+      title="Privacy Policy: your files never leave your device"
+      intro={<p>Here is what happens, and what never happens, when you use these tools.</p>}
+      updated={UPDATED}
+      summaryTitle="At a glance"
+      summary={SUMMARY}
+      sections={SECTIONS}
+      footer={
+        <section aria-labelledby="try-heading" className="flex flex-col items-start gap-4 border-t-2 border-ink pt-8">
+          <h2 id="try-heading" className="text-2xl font-extrabold text-ink font-stretch-110%">
+            See for yourself
+          </h2>
+          <p className="max-w-[60ch] text-ink-2">
+            Pick any tool and watch the Network tab while it works. More answers are in the{" "}
+            <Link href="/faq" className={LINK}>
+              FAQ
+            </Link>
+            .
           </p>
-          <p className="text-xs font-semibold text-secondary-foreground/60 uppercase tracking-wide">
-            Last updated: July 16, 2026
-          </p>
-        </header>
-
-        {/* At a glance */}
-        <section className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {AT_A_GLANCE.map((item) => (
-            <div key={item.label} className="p-4 bg-white/50 backdrop-blur-xl border border-white/50 rounded-2xl text-center shadow-sm">
-              <p className="text-lg font-black text-primary">{item.value}</p>
-              <p className="text-xs font-semibold text-secondary-foreground">{item.label}</p>
-            </div>
-          ))}
+          <ButtonLink href="/tools">See all tools</ButtonLink>
         </section>
-
-        <div className="glass-panel p-8 sm:p-12 rounded-3xl border border-white/50 shadow-xl space-y-12 animate-fade-in-up">
-          <section className="space-y-4">
-            <h2 className="text-2xl font-bold flex items-center gap-3 text-foreground">
-              <EyeOff className="text-primary w-6 h-6" /> Zero uploads — how it actually works
-            </h2>
-            <p className="text-secondary-foreground leading-relaxed">
-              When you use any tool on this site, your files are{" "}
-              <strong>never</strong> transmitted across the internet. There is
-              no server-side processing pipeline. Instead, visiting a tool page
-              downloads a small web application to your browser, and that app
-              does all the work — reading, rendering, compressing, converting,
-              merging — using your own device&apos;s CPU and memory, inside the
-              browser&apos;s security sandbox.
-            </p>
-            <p className="text-secondary-foreground leading-relaxed">
-              You can verify this yourself: open your browser&apos;s developer
-              tools, watch the Network tab while processing a file, and
-              you&apos;ll see that no file data leaves your machine. Once a
-              page has loaded you can even disconnect from the internet
-              entirely and keep working.
-            </p>
-          </section>
-
-          <section className="space-y-4">
-            <h2 className="text-2xl font-bold flex items-center gap-3 text-foreground">
-              <Database className="text-primary w-6 h-6" /> Zero storage
-            </h2>
-            <p className="text-secondary-foreground leading-relaxed">
-              Because we never receive your files, there is no cloud copy to
-              store, leak, or &quot;delete after 24 hours&quot;. Your photos
-              and documents sit on your local drive before, during, and after
-              processing. When you hit Download, the browser simply saves the
-              result from the page&apos;s own memory into your downloads
-              folder. Closing the tab releases everything — the tool retains
-              nothing.
-            </p>
-          </section>
-
-          <section className="space-y-4">
-            <h2 className="text-2xl font-bold flex items-center gap-3 text-foreground">
-              <ShieldCheck className="text-primary w-6 h-6" /> What we never collect
-            </h2>
-            <ul className="space-y-2 text-secondary-foreground leading-relaxed list-disc list-inside">
-              <li>Your files, file names, or file contents — they never reach us.</li>
-              <li>Accounts, emails, passwords, or phone numbers — there is nothing to sign up for.</li>
-              <li>Payment details — everything is free, so we never ask.</li>
-              <li>Precise location, contacts, or anything read from your device beyond the file you explicitly open in a tool.</li>
-            </ul>
-          </section>
-
-          <section className="space-y-4">
-            <h2 className="text-2xl font-bold flex items-center gap-3 text-foreground">
-              <Cookie className="text-primary w-6 h-6" /> Local storage & cookies
-            </h2>
-            <p className="text-secondary-foreground leading-relaxed">
-              The site keeps a few small, non-identifying values in your
-              browser&apos;s local storage — for example, whether you&apos;ve
-              already seen the first-time hint on the image editor. These
-              values never leave your browser, contain no personal data, and
-              you can clear them any time through your browser&apos;s site-data
-              settings. We do not use advertising or cross-site tracking
-              cookies.
-            </p>
-          </section>
-
-          <section className="space-y-4">
-            <h2 className="text-2xl font-bold flex items-center gap-3 text-foreground">
-              <BarChart3 className="text-primary w-6 h-6" /> Analytics
-            </h2>
-            <p className="text-secondary-foreground leading-relaxed">
-              We rely only on basic, privacy-respecting analytics to understand
-              general website traffic — anonymous page-view counts, scrubbed of
-              personally identifiable information. No ad networks, no
-              fingerprinting, no selling of data. Analytics tell us{" "}
-              <em>how many</em> people visited a page, never <em>who</em> or{" "}
-              <em>what files they worked on</em>.
-            </p>
-          </section>
-
-          <section className="space-y-4">
-            <h2 className="text-2xl font-bold flex items-center gap-3 text-foreground">
-              <WifiOff className="text-primary w-6 h-6" /> The offline test
-            </h2>
-            <p className="text-secondary-foreground leading-relaxed">
-              The simplest proof of everything above: load any tool, switch
-              your device to airplane mode, and process a file. It works —
-              because there was never a server involved in the first place.
-            </p>
-          </section>
-
-          <section className="space-y-4">
-            <h2 className="text-2xl font-bold flex items-center gap-3 text-foreground">
-              <Mail className="text-primary w-6 h-6" /> Questions or concerns
-            </h2>
-            <p className="text-secondary-foreground leading-relaxed">
-              If anything here is unclear, or you believe the site behaves
-              differently from what&apos;s described, reach out via{" "}
-              <a
-                href="https://suprabhat.site"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary font-semibold hover:underline"
-              >
-                suprabhat.site
-              </a>
-              . If this policy ever changes materially, the &quot;last
-              updated&quot; date at the top of this page will reflect it.
-            </p>
-          </section>
-        </div>
-
-        <section className="text-center space-y-4">
-          <p className="text-secondary-foreground">
-            Privacy shouldn&apos;t cost convenience — try any tool and see.
-          </p>
-          <Link
-            href="/tools"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white font-bold rounded-2xl shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all"
-          >
-            Browse All Tools <ArrowRight className="w-4 h-4" />
-          </Link>
-        </section>
-      </div>
-
-      <SiteFooter />
-    </main>
+      }
+    />
   );
 }

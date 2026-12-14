@@ -5,19 +5,24 @@ let pdfjsLib: typeof import('pdfjs-dist') | null = null;
 async function getPdfJs() {
   if (!pdfjsLib) {
     pdfjsLib = await import('pdfjs-dist');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString(); // bundled locally: no third-party fetch
   }
   return pdfjsLib;
 }
 
-export async function convertPdfToWord(file: File): Promise<File> {
+export async function convertPdfToWord(
+  file: File,
+  onProgress?: (done: number, total: number) => void
+): Promise<File> {
   const { getDocument } = await getPdfJs();
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await getDocument({ data: arrayBuffer }).promise;
 
   const children: (Paragraph)[] = [];
 
+  onProgress?.(0, pdf.numPages);
   for (let i = 1; i <= pdf.numPages; i++) {
+    if (i > 1) onProgress?.(i - 1, pdf.numPages);
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
     const text = content.items
@@ -46,6 +51,7 @@ export async function convertPdfToWord(file: File): Promise<File> {
     }
   }
 
+  onProgress?.(pdf.numPages, pdf.numPages);
   const doc = new Document({
     sections: [{ children }],
   });
