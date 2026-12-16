@@ -34,7 +34,7 @@ const COPY = {
     drop: "Drop the presentation to turn into a PDF",
     hint: "PowerPoint .pptx files.",
     expect:
-      "Only the words on each slide come across, laid out as simple boxes one after another. Pictures, charts, colours and slide design are not kept.",
+      "Each slide becomes one page that looks like the slide, with its design, pictures, tables and charts. Animations and videos become still pictures. Fonts this device doesn’t have, and some special effects, can look slightly different.",
   },
   excel: {
     href: "/excel-to-pdf",
@@ -43,7 +43,7 @@ const COPY = {
     drop: "Drop the spreadsheet to turn into a PDF",
     hint: "Excel .xlsx, .xls or .csv files.",
     expect:
-      "Every sheet’s values come across as a plain table. Colours, charts and column widths are not kept, and very wide sheets can be cut off at the right edge, so Landscape usually works best.",
+      "Every sheet’s values come across as a plain table. Colours, charts and column widths are not kept, and very wide sheets can be cut off at the right edge, so Landscape usually works best. The PDF pages are pictures of the content, so text can’t be selected or searched.",
   },
 } as const;
 
@@ -53,6 +53,7 @@ export default function OfficeToPdfTool({ type }: Props) {
   const [pageSize, setPageSize] = usePaperSize<PageSize>();
   const [orientation, setOrientation] = useState<PageOrientation>("landscape");
   const [working, setWorking] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<File | null>(null);
   const [downloaded, setDownloaded] = useState(false);
@@ -75,10 +76,13 @@ export default function OfficeToPdfTool({ type }: Props) {
   const convert = async () => {
     if (!file) return;
     setWorking(true);
+    setProgress(null);
     setError(null);
     try {
-      const options = { pageSize, orientation, margin: 10 };
-      const out = type === "pptx" ? await convertPptxToPdf(file, options) : await convertExcelToPdf(file, options);
+      const out =
+        type === "pptx"
+          ? await convertPptxToPdf(file, (done, total) => setProgress({ done, total }))
+          : await convertExcelToPdf(file, { pageSize, orientation, margin: 10 });
       setResult(out);
       setDownloaded(false);
     } catch (err) {
@@ -126,9 +130,11 @@ export default function OfficeToPdfTool({ type }: Props) {
         }
         secondary={
           <>
-            <Button variant="secondary" onClick={() => setResult(null)}>
-              Change page setup
-            </Button>
+            {type === "excel" && (
+              <Button variant="secondary" onClick={() => setResult(null)}>
+                Change page setup
+              </Button>
+            )}
             <ConfirmAction
               label="Convert another"
               confirmLabel="Clear this file"
@@ -165,14 +171,20 @@ export default function OfficeToPdfTool({ type }: Props) {
         aside={
           <ActionPanel
             title="Your PDF"
-            summary={[
-              { label: "Paper", value: pageSize === "letter" ? "Letter" : pageSize.toUpperCase() },
-              { label: "Direction", value: orientation === "portrait" ? "Portrait" : "Landscape" },
-            ]}
+            summary={
+              type === "pptx"
+                ? [{ label: "Pages", value: "Same size as your slides" }]
+                : [
+                    { label: "Paper", value: pageSize === "letter" ? "Letter" : pageSize.toUpperCase() },
+                    { label: "Direction", value: orientation === "portrait" ? "Portrait" : "Landscape" },
+                  ]
+            }
             status={
               working && (
                 <p role="status" className="text-sm text-ink-2">
-                  Laying out your {copy.noun} on this device. Big files can take a little while…
+                  {progress
+                    ? `Drawing slide ${Math.min(progress.done + 1, progress.total)} of ${progress.total} on this device…`
+                    : `Laying out your ${copy.noun} on this device. Big files can take a little while…`}
                 </p>
               )
             }
@@ -191,31 +203,33 @@ export default function OfficeToPdfTool({ type }: Props) {
         />
 
         <InlineAlert tone="info" title="What to expect">
-          {copy.expect} The PDF pages are pictures of the content, so text can’t be selected or searched.
+          {copy.expect}
         </InlineAlert>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <Segmented<PageSize>
-            label="Paper size"
-            value={pageSize}
-            onChange={setPageSize}
-            columns={2}
-            options={[
-              { value: "a4", label: "A4", description: "Most countries" },
-              { value: "letter", label: "Letter", description: "US and Canada" },
-            ]}
-          />
-          <Segmented<PageOrientation>
-            label="Page direction"
-            value={orientation}
-            onChange={setOrientation}
-            columns={2}
-            options={[
-              { value: "landscape", label: "Landscape", description: "Wide" },
-              { value: "portrait", label: "Portrait", description: "Tall" },
-            ]}
-          />
-        </div>
+        {type === "excel" && (
+          <div className="grid gap-5 md:grid-cols-2">
+            <Segmented<PageSize>
+              label="Paper size"
+              value={pageSize}
+              onChange={setPageSize}
+              columns={2}
+              options={[
+                { value: "a4", label: "A4", description: "Most countries" },
+                { value: "letter", label: "Letter", description: "US and Canada" },
+              ]}
+            />
+            <Segmented<PageOrientation>
+              label="Page direction"
+              value={orientation}
+              onChange={setOrientation}
+              columns={2}
+              options={[
+                { value: "landscape", label: "Landscape", description: "Wide" },
+                { value: "portrait", label: "Portrait", description: "Tall" },
+              ]}
+            />
+          </div>
+        )}
 
         {error && <InlineAlert>{error}</InlineAlert>}
       </Workspace>

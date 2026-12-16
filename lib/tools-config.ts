@@ -113,7 +113,7 @@ export const pdfToolCategories: ToolCategory[] = [
       {
         href: "/ppt-to-pdf",
         title: "PPT to PDF",
-        description: "Turn the text of .pptx slides into a PDF.",
+        description: "Turn .pptx slides into a PDF that looks the same.",
         icon: Presentation,
         color: "text-orange-500",
         bg: "bg-orange-100",
@@ -124,14 +124,16 @@ export const pdfToolCategories: ToolCategory[] = [
           "Convert PowerPoint (.pptx) presentations to PDF for free, directly in your browser. No uploads, no sign-up — slides stay on your device.",
         keywords: ["ppt to pdf", "pptx to pdf", "powerpoint to pdf converter", "convert presentation to pdf"],
         longDescription:
-          "Turn the text of a PowerPoint presentation into a PDF you can share with anyone, no PowerPoint needed. The words on each slide are laid out in order, privately on your device. Pictures, charts and slide design are not carried over.",
+          "Turn a PowerPoint presentation into a PDF you can share with anyone, no PowerPoint needed. Each slide becomes one page with its design, pictures, tables and charts, made privately on your device.",
         howTo: [
           "Drop a .pptx file.",
-          "Pick the paper size and page direction.",
-          "Select Convert to PDF, check the preview, then download.",
+          "Select Convert to PDF. Each slide becomes one page, at the slide’s own size.",
+          "Check the preview, then download your PDF.",
         ],
         faqs: [
-          { q: "Will the PDF look like my slides?", a: "No. Only the text on each slide comes across, laid out as simple boxes one after another. Pictures, charts, colours, slide design and animations are not kept. For an exact copy, use Save as PDF in PowerPoint or Google Slides." },
+          { q: "Will the PDF look like my slides?", a: "Yes, closely. Layout, colours, pictures, tables and charts are kept, and fonts saved inside the file are used. If a font is missing from both the file and your device, a similar one is used, and some special effects can look slightly different. Animations and videos become still pictures." },
+          { q: "Can I select and search the text?", a: "Yes. Words can be selected, copied and searched, and web links in your text still work." },
+          { q: "Can I convert older .ppt files?", a: "Not directly. Open the file in PowerPoint, LibreOffice or Google Slides, save it as .pptx, then convert that copy." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],

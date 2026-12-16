@@ -3,7 +3,7 @@ import jsPDF from 'jspdf';
 import type { PDFOptions, PageSize } from './pdfProcessor';
 
 /**
- * HTML → PDF, used by the Word, Excel, PowerPoint, HTML and Markdown tools.
+ * HTML → PDF, used by the Word, Excel, HTML and Markdown tools. (PowerPoint: see pptxToPdf.ts.)
  *
  * How it works:
  * 1. The HTML is laid out off-screen at the real width of the page's text
@@ -353,7 +353,7 @@ export function paginateLayout(container: HTMLElement, pageHeightPx: number): Sp
 /* Rendering                                                           */
 /* ------------------------------------------------------------------ */
 
-function canvasToJpegBytes(canvas: HTMLCanvasElement, quality: number): Promise<Uint8Array> {
+export function canvasToJpegBytes(canvas: HTMLCanvasElement, quality: number): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       async (blob) => {
@@ -457,7 +457,7 @@ interface RenderedPage {
 
 let browserRenderingSupport: Promise<boolean> | null = null;
 
-function loadSvgImage(svg: string): Promise<{ img: HTMLImageElement; release: () => void }> {
+export function loadSvgImage(svg: string): Promise<{ img: HTMLImageElement; release: () => void }> {
   // A data: URL, not a blob: URL. Chrome treats blob: SVGs with HTML inside as
   // cross-origin and locks the canvas, which would force the html2canvas fallback.
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -470,7 +470,7 @@ function loadSvgImage(svg: string): Promise<{ img: HTMLImageElement; release: ()
 }
 
 /** Can this browser draw HTML into a canvas via SVG and read the pixels back? (Not older Safari.) */
-function supportsBrowserRendering(): Promise<boolean> {
+export function supportsBrowserRendering(): Promise<boolean> {
   browserRenderingSupport ??= (async () => {
     try {
       const svg =

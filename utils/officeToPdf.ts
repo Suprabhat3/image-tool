@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { convertHtmlToPdf } from './htmlToPdf';
 import { DOC_CLASS, DOC_PREVIEW_CSS, HTML_DOC_CSS, MARKDOWN_DOC_CSS, markdownToHtml, prepareHtmlDocument, stripActiveContent } from './markdownStyles';
@@ -76,58 +75,16 @@ export async function convertExcelToPdf(
   return convertHtmlToPdf(html, options, pdfName);
 }
 
-async function extractSlideTexts(xml: string): Promise<string[]> {
-  const texts: string[] = [];
-  const regex = /<a:t[^>]*>([^<]*)<\/a:t>/g;
-  let match;
-  while ((match = regex.exec(xml)) !== null) {
-    if (match[1].trim()) texts.push(match[1]);
-  }
-  return texts;
-}
-
+/** Every slide becomes one page that looks like the slide, at the slide's own size. */
 export async function convertPptxToPdf(
   file: File,
-  options: PDFOptions = { pageSize: 'a4', orientation: 'landscape', margin: 10 }
+  onProgress?: (done: number, total: number) => void
 ): Promise<File> {
   if (!isPptxFile(file)) {
     throw new Error('Please upload a valid .pptx PowerPoint file.');
   }
-
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
-  const slideFiles = Object.keys(zip.files)
-    .filter((name) => /ppt\/slides\/slide\d+\.xml/.test(name))
-    .sort((a, b) => {
-      const numA = parseInt(a.match(/slide(\d+)/)?.[1] || '0', 10);
-      const numB = parseInt(b.match(/slide(\d+)/)?.[1] || '0', 10);
-      return numA - numB;
-    });
-
-  if (slideFiles.length === 0) {
-    throw new Error('No slides found in the presentation.');
-  }
-
-  let html = '';
-  for (let i = 0; i < slideFiles.length; i++) {
-    const xml = await zip.files[slideFiles[i]].async('text');
-    const texts = await extractSlideTexts(xml);
-    html += `<div style="page-break-after:always;min-height:480px;border:1px solid #e5e5e5;border-radius:8px;padding:32px;margin-bottom:24px;background:#fafafa;">`;
-    html += `<p style="color:#888;font-size:10pt;margin:0 0 20px;">Slide ${i + 1}</p>`;
-    if (texts.length === 0) {
-      html += `<p style="color:#aaa;font-style:italic;">(No text content on this slide)</p>`;
-    } else {
-      html += texts
-        .map(
-          (t, idx) =>
-            `<p style="margin:0 0 ${idx === 0 ? '16px' : '10px'};${idx === 0 ? 'font-size:16pt;font-weight:bold;' : ''}">${escapeHtml(t)}</p>`
-        )
-        .join('');
-    }
-    html += '</div>';
-  }
-
-  const pdfName = file.name.replace(/\.[^/.]+$/, '') + '.pdf';
-  return convertHtmlToPdf(html, options, pdfName);
+  const { renderPptxToPdf } = await import('./pptxToPdf');
+  return renderPptxToPdf(file, onProgress);
 }
 
 export async function convertMarkdownToPdf(
