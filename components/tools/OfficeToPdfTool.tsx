@@ -16,6 +16,7 @@ import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { usePaperSize } from "@/hooks/usePaperSize";
 import { takeHandoff } from "@/lib/handoff";
 import { convertExcelToPdf, convertPptxToPdf } from "@/utils/officeToPdf";
+import type { ExcelPdfOptions } from "@/utils/excelToPdf";
 import type { PageOrientation, PageSize } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
 import { formatBytes } from "@/utils/files";
@@ -43,7 +44,7 @@ const COPY = {
     drop: "Drop the spreadsheet to turn into a PDF",
     hint: "Excel .xlsx, .xls or .csv files.",
     expect:
-      "Every sheet’s values come across as a plain table. Colours, charts and column widths are not kept, and very wide sheets can be cut off at the right edge, so Landscape usually works best. The PDF pages are pictures of the content, so text can’t be selected or searched.",
+      "Every visible sheet comes across with its colours, borders, column widths, pictures and charts. Sheets that are too wide are shrunk to fit the page. Older .xls files keep values and sizes only, and .csv files have no formatting. Fonts this device doesn’t have are replaced by similar ones.",
   },
 } as const;
 
@@ -52,6 +53,7 @@ export default function OfficeToPdfTool({ type }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [pageSize, setPageSize] = usePaperSize<PageSize>();
   const [orientation, setOrientation] = useState<PageOrientation>("landscape");
+  const [layout, setLayout] = useState<ExcelPdfOptions["layout"]>("file");
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,10 +81,11 @@ export default function OfficeToPdfTool({ type }: Props) {
     setProgress(null);
     setError(null);
     try {
+      const onProgress = (done: number, total: number) => setProgress({ done, total });
       const out =
         type === "pptx"
-          ? await convertPptxToPdf(file, (done, total) => setProgress({ done, total }))
-          : await convertExcelToPdf(file, { pageSize, orientation, margin: 10 });
+          ? await convertPptxToPdf(file, onProgress)
+          : await convertExcelToPdf(file, { layout, pageSize, orientation }, onProgress);
       setResult(out);
       setDownloaded(false);
     } catch (err) {
@@ -174,7 +177,9 @@ export default function OfficeToPdfTool({ type }: Props) {
             summary={
               type === "pptx"
                 ? [{ label: "Pages", value: "Same size as your slides" }]
-                : [
+                : layout === "file"
+                  ? [{ label: "Pages", value: "As saved in the file" }]
+                  : [
                     { label: "Paper", value: pageSize === "letter" ? "Letter" : pageSize.toUpperCase() },
                     { label: "Direction", value: orientation === "portrait" ? "Portrait" : "Landscape" },
                   ]
@@ -183,7 +188,7 @@ export default function OfficeToPdfTool({ type }: Props) {
               working && (
                 <p role="status" className="text-sm text-ink-2">
                   {progress
-                    ? `Drawing slide ${Math.min(progress.done + 1, progress.total)} of ${progress.total} on this device…`
+                    ? `Drawing ${type === "pptx" ? "slide" : "page"} ${Math.min(progress.done + 1, progress.total)} of ${progress.total} on this device…`
                     : `Laying out your ${copy.noun} on this device. Big files can take a little while…`}
                 </p>
               )
@@ -207,6 +212,19 @@ export default function OfficeToPdfTool({ type }: Props) {
         </InlineAlert>
 
         {type === "excel" && (
+          <Segmented<ExcelPdfOptions["layout"]>
+            label="Page layout"
+            value={layout}
+            onChange={setLayout}
+            columns={2}
+            options={[
+              { value: "file", label: "As saved in the file", description: "Uses its print settings" },
+              { value: "custom", label: "Choose myself", description: "Fits sheets to the paper you pick" },
+            ]}
+          />
+        )}
+
+        {type === "excel" && layout === "custom" && (
           <div className="grid gap-5 md:grid-cols-2">
             <Segmented<PageSize>
               label="Paper size"

@@ -96,14 +96,16 @@ export const pdfToolCategories: ToolCategory[] = [
           "Convert Word (.docx) documents to PDF free in your browser. No uploads, no watermarks — your files never leave your device.",
         keywords: ["word to pdf", "docx to pdf", "convert word to pdf free", "docx to pdf converter online"],
         longDescription:
-          "Convert Microsoft Word documents to shareable PDFs in seconds. Headings, paragraphs, lists, tables and pictures come across, and the conversion runs entirely on your device, so contracts, resumes and reports stay private.",
+          "Convert Microsoft Word documents to PDFs that look like the original. Pages, margins, headers and footers, columns, tables, pictures and charts are kept, and the conversion runs entirely on your device, so contracts, resumes and reports stay private.",
         howTo: [
           "Drop a .docx file, or choose one from your device.",
-          "Pick the paper size and page direction.",
-          "Select Convert to PDF, check the page preview, then download your PDF.",
+          "Select Convert to PDF. The document’s own paper size and margins are used.",
+          "Check the page preview, then download your PDF.",
         ],
         faqs: [
-          { q: "Does it preserve formatting?", a: "Headings, paragraphs, lists, basic tables and pictures are kept. Page headers and footers, columns, text boxes and exact fonts are not, so page breaks can move. The PDF pages are images of your content, so text can't be selected or searched." },
+          { q: "Does it preserve formatting?", a: "Yes, closely. Page size, margins, headers and footers, columns, lists, tables, pictures, text boxes and charts are kept, and fonts saved inside the file are used. If a font is missing from both the file and your device, a similar one is used, so a line or page break can shift slightly." },
+          { q: "Can I select and search the text?", a: "Yes. Words can be selected, copied and searched, and web links still work. Text inside charts is part of the picture." },
+          { q: "What happens to tracked changes?", a: "They appear as if accepted, without markup. Accept or reject them in Word first if you need a different result." },
           { q: "Can I convert older .doc files?", a: "Not directly. Open the file in Word, LibreOffice or Google Docs, save it as .docx, then convert that copy." },
           PRIVACY_FAQ,
           FREE_FAQ,
@@ -142,7 +144,7 @@ export const pdfToolCategories: ToolCategory[] = [
       {
         href: "/excel-to-pdf",
         title: "Excel to PDF",
-        description: "Convert spreadsheets and CSV files.",
+        description: "Turn spreadsheets into PDFs that keep their look.",
         icon: Sheet,
         color: "text-green-600",
         bg: "bg-green-100",
@@ -153,15 +155,17 @@ export const pdfToolCategories: ToolCategory[] = [
           "Convert Excel (.xlsx) spreadsheets to PDF free in your browser. No uploads — financial data and reports stay on your device.",
         keywords: ["excel to pdf", "xlsx to pdf", "spreadsheet to pdf converter", "convert excel to pdf free"],
         longDescription:
-          "Turn Excel workbooks and CSV files into PDFs for invoices, reports and statements. Every sheet's values are laid out as plain tables, processed on your device so sensitive numbers never touch a server.",
+          "Turn Excel workbooks and CSV files into PDFs for invoices, reports and statements. Colours, borders, column widths, merged cells, pictures and charts are kept, and everything is processed on your device so sensitive numbers never touch a server.",
         howTo: [
           "Drop an .xlsx, .xls or .csv file.",
-          "Pick the paper size and page direction. Landscape suits wide sheets.",
+          "Keep the page layout saved in the file, or pick the paper size and direction yourself.",
           "Select Convert to PDF, check the preview, then download.",
         ],
         faqs: [
-          { q: "Are all sheets converted?", a: "Yes, every sheet in the workbook is included in the output PDF in order." },
-          { q: "Is the formatting kept?", a: "Cell values are kept, in plain bordered tables. Colours, charts, column widths and print settings are not, and very wide sheets can be cut off at the right edge." },
+          { q: "Are all sheets converted?", a: "Yes, every visible sheet is included in order. Hidden and empty sheets are left out." },
+          { q: "Is the formatting kept?", a: "Yes for .xlsx files: fonts, colours, borders, sizes, number formats, table styles, pictures and charts, plus print settings such as the print area and repeated title rows. Some conditional formatting that uses formulas is not applied. Older .xls files keep values, sizes and merged cells only, and .csv files have no formatting to keep." },
+          { q: "What if my sheet is too wide for the page?", a: "It is shrunk to fit the page width. Extremely wide sheets continue on extra pages, so nothing is cut off." },
+          { q: "Can I select and search the text?", a: "Yes. Words and numbers in the cells can be selected, copied and searched." },
           PRIVACY_FAQ,
           FREE_FAQ,
         ],

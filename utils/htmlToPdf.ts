@@ -3,7 +3,7 @@ import jsPDF from 'jspdf';
 import type { PDFOptions, PageSize } from './pdfProcessor';
 
 /**
- * HTML → PDF, used by the Word, Excel, HTML and Markdown tools. (PowerPoint: see pptxToPdf.ts.)
+ * HTML → PDF, used by the HTML and Markdown tools. (Office files: see docxToPdf.ts, excelToPdf.ts and pptxToPdf.ts.)
  *
  * How it works:
  * 1. The HTML is laid out off-screen at the real width of the page's text

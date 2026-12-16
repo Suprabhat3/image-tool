@@ -32,7 +32,7 @@ Files are processed on the visitor's own device and never uploaded. No account, 
 
 ## Capabilities and Constraints
 
-- Next.js 16 App Router, React 19, Tailwind CSS 4, pnpm. Client-side processing only (pdf-lib, pdfjs-dist, jspdf, browser-image-compression, mammoth, xlsx, docx).
+- Next.js 16 App Router, React 19, Tailwind CSS 4, pnpm. Client-side processing only (pdf-lib, pdfjs-dist, jspdf, browser-image-compression, @docx-editor.dev/core, @aiden0z/pptx-renderer, xlsx, docx).
 - Tools: image editor (crop/resize/compress), batch image processing, format converter, before/after compare, image to PDF, scan to PDF (camera), PDF merge/split/rotate/compress/page numbers, PDF to Word, Word/Excel/PowerPoint/HTML/Markdown to PDF. Registry: `lib/tools-config.ts`.
 - SEO: one page per tool, Image and PDF hub pages, plus intent landing pages for high-volume searches that embed the working tool with presets.
 - Open: output quality of some tools needs improvement (a later phase, not part of the UI/UX pass).

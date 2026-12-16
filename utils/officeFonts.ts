@@ -1,18 +1,18 @@
 import type { PptxFiles, PresentationData } from '@aiden0z/pptx-renderer';
 
 /**
- * Fonts for rendering a presentation the way PowerPoint would.
+ * Fonts for rendering Office files the way Word, Excel and PowerPoint would.
  *
  * - Fonts saved inside the file are unpacked and used as they are.
  * - Office fonts this device doesn't have (Calibri on a phone, say) are
  *   replaced with open fonts that have the same letter widths, so lines break
  *   in the same places. These are served from this site (public/fonts/office).
  *
- * Everything is also kept as CSS, because a slide is drawn through an SVG
+ * Everything is also kept as CSS, because a page is drawn through an SVG
  * picture and those can't see the page's fonts.
  */
 
-interface Face {
+export interface FontFile {
   family: string;
   weight: string;
   style: string;
@@ -22,7 +22,7 @@ interface Face {
   css?: string;
 }
 
-export interface SlideFonts {
+export interface OfficeFonts {
   /** @font-face rules for the fonts that appear in this markup. */
   cssFor(markup: string): string;
   /** True if the device can show this font (installed, or provided here). */
@@ -56,7 +56,7 @@ function substituteFor(family: string): Substitute {
 }
 
 /** Is the font installed? Text set in a missing font is exactly as wide as in the fallback. */
-function isInstalled(family: string): boolean {
+export function isInstalled(family: string): boolean {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return true;
   const sample = 'mmmwwwiiill 0123 AaGgQq@#';
@@ -92,7 +92,7 @@ function toBase64(bytes: ArrayBuffer): string {
   return btoa(binary);
 }
 
-function faceCss(face: Face): string {
+function faceCss(face: FontFile): string {
   face.css ??=
     `@font-face{font-family:"${face.family}";font-weight:${face.weight};font-style:${face.style};` +
     (face.range ? `unicode-range:${face.range};` : '') +
@@ -115,11 +115,11 @@ function loadSubstitute(file: string): Promise<ArrayBuffer> {
   return pending;
 }
 
-async function unpackEmbeddedFonts(presentation: PresentationData, used: Set<string>): Promise<Face[]> {
+async function unpackEmbeddedFonts(presentation: PresentationData, used: Set<string>): Promise<FontFile[]> {
   const wanted = (presentation.embeddedFonts ?? []).filter((font) => used.has(font.family));
   if (!wanted.length) return [];
   const { eotToTtf } = await import('mtx-decompressor');
-  const faces: Face[] = [];
+  const faces: FontFile[] = [];
   for (const font of wanted) {
     try {
       const ttf = eotToTtf(font.data);
@@ -139,12 +139,12 @@ async function unpackEmbeddedFonts(presentation: PresentationData, used: Set<str
   return faces;
 }
 
-async function loadSubstitutes(missing: string[]): Promise<Face[]> {
+async function loadSubstitutes(missing: string[]): Promise<FontFile[]> {
   const jobs = missing.flatMap((family) => {
     const font = substituteFor(family);
     return ['400', '700'].flatMap((weight) =>
       ['normal', 'italic'].flatMap((style) =>
-        (Object.keys(RANGES) as (keyof typeof RANGES)[]).map(async (subset): Promise<Face | null> => {
+        (Object.keys(RANGES) as (keyof typeof RANGES)[]).map(async (subset): Promise<FontFile | null> => {
           try {
             const bytes = await loadSubstitute(`${font}-${subset}-${weight}-${style}.woff2`);
             return { family, weight, style, range: RANGES[subset], format: 'woff2', bytes };
@@ -158,14 +158,27 @@ async function loadSubstitutes(missing: string[]): Promise<Face[]> {
   return (await Promise.all(jobs)).filter((face) => face !== null);
 }
 
-export async function prepareSlideFonts(presentation: PresentationData, files: PptxFiles): Promise<SlideFonts> {
+export async function prepareSlideFonts(presentation: PresentationData, files: PptxFiles): Promise<OfficeFonts> {
   const names = fontNames(files);
   const embedded = await unpackEmbeddedFonts(presentation, names);
   const unpacked = new Set(embedded.map((face) => face.family));
   const provided = new Set<string>();
   for (const font of presentation.embeddedFonts ?? []) if (unpacked.has(font.renderFamily)) provided.add(font.family);
 
-  const missing = [...names].filter((name) => !provided.has(name) && !isSymbolFont(name) && !isInstalled(name));
+  return prepareFonts(names, embedded, provided);
+}
+
+/**
+ * Make the named fonts available to the page.
+ * @param embedded fonts unpacked from the file
+ * @param provided names the embedded fonts stand for, when they are registered under another name
+ */
+export async function prepareFonts(
+  names: Iterable<string>,
+  embedded: FontFile[] = [],
+  provided = new Set(embedded.map((face) => face.family))
+): Promise<OfficeFonts> {
+  const missing = [...new Set(names)].filter((name) => !provided.has(name) && !isSymbolFont(name) && !isInstalled(name));
   const faces = [...embedded, ...(await loadSubstitutes(missing))];
 
   const registered: FontFace[] = [];

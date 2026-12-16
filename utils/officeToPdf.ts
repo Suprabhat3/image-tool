@@ -1,15 +1,7 @@
-import * as XLSX from 'xlsx';
 import { convertHtmlToPdf } from './htmlToPdf';
 import { DOC_CLASS, DOC_PREVIEW_CSS, HTML_DOC_CSS, MARKDOWN_DOC_CSS, markdownToHtml, prepareHtmlDocument, stripActiveContent } from './markdownStyles';
+import type { ExcelPdfOptions } from './excelToPdf';
 import type { PDFOptions } from './pdfProcessor';
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 export function isPptxFile(file: File): boolean {
   const name = file.name.toLowerCase();
@@ -53,26 +45,17 @@ function applyHtmlStyles(container: HTMLElement): void {
   applyDocStylesheet(container, HTML_DOC_CSS + DOC_PREVIEW_CSS);
 }
 
+/** Every visible sheet, laid out on pages the way Excel would print it. */
 export async function convertExcelToPdf(
   file: File,
-  options: PDFOptions = { pageSize: 'a4', orientation: 'landscape', margin: 10 }
+  options: ExcelPdfOptions = { layout: 'file', pageSize: 'a4', orientation: 'portrait' },
+  onProgress?: (done: number, total: number) => void
 ): Promise<File> {
   if (!isExcelFile(file)) {
     throw new Error('Please upload a valid Excel or CSV file (.xlsx, .xls or .csv).');
   }
-
-  const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: 'array' });
-
-  let html = '';
-  for (const sheetName of workbook.SheetNames) {
-    const sheet = workbook.Sheets[sheetName];
-    html += `<h2>${escapeHtml(sheetName)}</h2>`;
-    html += XLSX.utils.sheet_to_html(sheet);
-  }
-
-  const pdfName = file.name.replace(/\.[^/.]+$/, '') + '.pdf';
-  return convertHtmlToPdf(html, options, pdfName);
+  const { renderExcelToPdf } = await import('./excelToPdf');
+  return renderExcelToPdf(file, options, onProgress);
 }
 
 /** Every slide becomes one page that looks like the slide, at the slide's own size. */

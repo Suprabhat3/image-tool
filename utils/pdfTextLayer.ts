@@ -16,6 +16,8 @@ export interface TextRunBox {
   y: number;
   width: number;
   height: number;
+  /** The word continues in the next run, so no space goes between them. */
+  joinsNext?: boolean;
 }
 
 export interface LinkBox {
@@ -119,7 +121,7 @@ export function drawTextLayer(page: PDFPage, font: PDFRef, runs: TextRunBox[]): 
       `/${FONT_KEY} ${n(size)} Tf`,
       `${n((run.width / natural) * 100)} Tz`,
       `1 0 0 1 ${n(run.x)} ${n(pageHeight - run.y - run.height * 0.8)} Tm`,
-      `<${utf16Hex(`${run.text} `)}> Tj`
+      `<${utf16Hex(run.joinsNext ? run.text : `${run.text} `)}> Tj`
     );
   }
   ops.push('ET', 'Q');
