@@ -7,6 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: siteName,
     description:
       "Free image and PDF tools that run in your browser: compress, resize, convert, merge and split. Your files never leave your device.",
+    id: "/",
     start_url: "/",
     scope: "/",
     display: "standalone",

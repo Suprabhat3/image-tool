@@ -8,6 +8,7 @@ const PAGES = [
   { href: "/tools", label: "All tools" },
   { href: "/features", label: "Features" },
   { href: "/faq", label: "FAQ" },
+  { href: "/offline", label: "Use offline" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
 ];

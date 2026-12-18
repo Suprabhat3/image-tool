@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#1d1c1a">
+  <title>You’re offline · TinyTools</title>
+  <!-- Shown by the service worker when there is no connection and this page is not saved on the device.
+       Self-contained on purpose: no scripts, fonts or styles to fetch. -->
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+      background: #f7f3ea; color: #1d1c1a;
+      font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main {
+      width: 100%; max-width: 30rem; padding: 28px 24px; border: 1px solid #ddd5c3; border-radius: 12px;
+      background: #fffdf8; box-shadow: 0 2px 0 rgb(29 28 26 / 0.06), 0 16px 32px -14px rgb(29 28 26 / 0.3);
+    }
+    .tab {
+      display: inline-block; margin: 0 0 14px; padding: 2px 10px 3px; border-radius: 7px 7px 0 0;
+      background: #e6c987; color: #4f3b18; font: 700 13px/1.6 ui-monospace, "Courier New", monospace;
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: 1.75rem; line-height: 1.15; font-weight: 900; }
+    p { margin: 12px 0 0; color: #45423b; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+    a {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px;
+      border-radius: 8px; font-weight: 600; text-decoration: none;
+    }
+    .primary { background: #1d1c1a; color: #fff; }
+    .secondary { border: 1px solid #8f846d; color: #1d1c1a; background: #fffdf8; }
+    a:focus-visible { outline: 3px solid #f2c94c; outline-offset: 2px; }
+    .note { font-size: 0.9rem; color: #635e53; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="tab">Offline</p>
+    <h1>You’re offline</h1>
+    <p>This page isn’t saved on this device, so it needs an internet connection.</p>
+    <p class="note">If you turned on offline mode, every tool is saved: start from the home page.</p>
+    <div class="actions">
+      <a class="primary" href="">Try again</a>
+      <a class="secondary" href="/">Go to home page</a>
+    </div>
+  </main>
+</body>
+</html>

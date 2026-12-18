@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Courier_Prime } from "next/font/google";
 import "./globals.css";
 import Toaster from "@/components/Toaster";
+import OfflineManager from "@/components/offline/OfflineManager";
 import JsonLd from "@/components/JsonLd";
 import { siteName, siteUrl, webSiteLd } from "@/lib/seo";
 
@@ -66,6 +67,7 @@ export default function RootLayout({
         <JsonLd data={webSiteLd()} />
         {children}
         <Toaster />
+        <OfflineManager />
       </body>
     </html>
   );
