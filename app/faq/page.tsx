@@ -120,7 +120,7 @@ const FAQ_GROUPS = [
       },
       {
         q: "Will my Word, Excel or PowerPoint layout survive?",
-        a: "Headings, paragraphs, lists, tables and slides come through for typical documents. Because the conversion happens without Microsoft Office, unusual fonts and complex embedded objects may look slightly different.",
+        a: "Yes, closely. Pages, sheets and slides keep their layout, fonts, colours, tables, pictures and charts. Because the conversion happens without Microsoft Office, missing fonts are replaced by similar ones, page breaks can shift a little, and complex embedded objects may look slightly different.",
       },
     ],
   },

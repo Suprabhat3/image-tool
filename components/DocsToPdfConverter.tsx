@@ -9,27 +9,20 @@ import ResultCard from "@/components/ui/ResultCard";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ActionPanel, Workspace } from "@/components/ui/Workspace";
-import { Advanced, NumberSlider, Segmented } from "@/components/ui/Controls";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import { toast } from "@/components/Toaster";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
-import { usePaperSize } from "@/hooks/usePaperSize";
 import { takeHandoff } from "@/lib/handoff";
-import { convertDocxToPdf, isDocxFile, type PageOrientation, type PageSize } from "@/utils/pdfProcessor";
+import { convertDocxToPdf, isDocxFile } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
 import { formatBytes } from "@/utils/files";
 
 const HREF = "/docs-to-pdf";
 
-const PAPER_LABEL: Record<PageSize, string> = { a4: "A4", letter: "Letter", a3: "A3", a5: "A5" };
-
 export default function DocsToPdfConverter() {
   const [file, setFile] = useState<File | null>(null);
-  const [pageSize, setPageSize] = usePaperSize<PageSize>();
-  const [orientation, setOrientation] = useState<PageOrientation>("portrait");
-  // Real page margins (like Word’s “Normal”), applied equally on all four sides.
-  const [margin, setMargin] = useState(20);
   const [working, setWorking] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<File | null>(null);
   const [downloaded, setDownloaded] = useState(false);
@@ -55,17 +48,17 @@ export default function DocsToPdfConverter() {
   const convert = async () => {
     if (!file || isOldDoc) return;
     setWorking(true);
+    setProgress(null);
     setError(null);
     try {
-      const out = await convertDocxToPdf(file, { pageSize, orientation, margin });
-      if (out.size < 500) throw new Error("empty");
+      const out = await convertDocxToPdf(file, (done, total) => setProgress({ done, total }));
       setResult(out);
       setDownloaded(false);
     } catch (err) {
       console.error(err);
       const reason = err instanceof Error ? err.message : "";
-      const msg = /empty|readable/i.test(reason)
-        ? `No readable text was found in “${file.name}”. If it’s mostly pictures or text boxes, try saving it as PDF from Word instead.`
+      const msg = /is empty/i.test(reason)
+        ? `“${file.name}” looks empty. Check that it’s the right document, then retry.`
         : `“${file.name}” couldn’t be converted. It may be damaged or password-protected. Open it in Word or Google Docs, save a new copy as .docx, then retry.`;
       setError(msg);
       toast(msg);
@@ -101,17 +94,12 @@ export default function DocsToPdfConverter() {
           </Button>
         }
         secondary={
-          <>
-            <Button variant="secondary" onClick={() => setResult(null)}>
-              Change page setup
-            </Button>
-            <ConfirmAction
-              label="Convert another"
-              confirmLabel="Clear this file"
-              question={downloaded ? "This document will be cleared from the page." : "You haven’t downloaded the PDF yet."}
-              onConfirm={reset}
-            />
-          </>
+          <ConfirmAction
+            label="Convert another"
+            confirmLabel="Clear this file"
+            question={downloaded ? "This document will be cleared from the page." : "You haven’t downloaded the PDF yet."}
+            onConfirm={reset}
+          />
         }
       >
         <PdfPreview file={result} label="Your PDF" maxPages={12} />
@@ -134,7 +122,6 @@ export default function DocsToPdfConverter() {
     );
   }
 
-  /* ---------------------------- Settings -------------------------- */
   /* ---------------------------- Settings -------------------------- */
   const ledger = (
     <FileLedger
@@ -172,15 +159,13 @@ export default function DocsToPdfConverter() {
         aside={
           <ActionPanel
             title="Your PDF"
-            summary={[
-              { label: "Paper", value: PAPER_LABEL[pageSize] },
-              { label: "Direction", value: orientation === "portrait" ? "Portrait" : "Landscape" },
-              { label: "Margins", value: <span className="font-type tabular">{margin} mm</span> },
-            ]}
+            summary={[{ label: "Pages", value: "Same as in your document" }]}
             status={
               working && (
                 <p role="status" className="text-sm text-ink-2">
-                  Laying out your document on this device. Long documents can take a little while…
+                  {progress
+                    ? `Drawing page ${Math.min(progress.done + 1, progress.total)} of ${progress.total} on this device…`
+                    : "Laying out your document on this device. Long documents can take a little while…"}
                 </p>
               )
             }
@@ -195,49 +180,10 @@ export default function DocsToPdfConverter() {
         {ledger}
 
         <InlineAlert tone="info" title="What to expect">
-          Headings, paragraphs, lists, tables and pictures come across. Page headers and footers, columns, text boxes and
-          exact fonts are not kept, so page breaks may fall in different places. The PDF pages are pictures of the content,
-          so text can’t be selected or searched.
+          The PDF looks like your document, with its own page size, margins, headers and footers, tables, pictures and
+          charts. Tracked changes appear as accepted. Fonts this device doesn’t have are replaced by similar ones, so a
+          line or page break can shift slightly.
         </InlineAlert>
-
-        <div className="grid gap-5 md:grid-cols-2">
-          <Segmented<PageSize>
-            label="Paper size"
-            value={pageSize}
-            onChange={setPageSize}
-            columns={2}
-            options={[
-              { value: "a4", label: "A4", description: "Most countries" },
-              { value: "letter", label: "Letter", description: "US and Canada" },
-              { value: "a3", label: "A3", description: "Twice A4" },
-              { value: "a5", label: "A5", description: "Half A4" },
-            ]}
-          />
-          <Segmented<PageOrientation>
-            label="Page direction"
-            value={orientation}
-            onChange={setOrientation}
-            columns={2}
-            options={[
-              { value: "portrait", label: "Portrait", description: "Tall" },
-              { value: "landscape", label: "Landscape", description: "Wide" },
-            ]}
-          />
-        </div>
-
-        <Advanced label="Margins">
-          <NumberSlider
-            label="Margin"
-            value={margin}
-            onChange={setMargin}
-            min={5}
-            max={35}
-            step={1}
-            unit="mm"
-            presets={[12, 20, 25]}
-            help="White space on all four sides of every page. 20 mm is a normal document margin; 12 mm fits more on a page."
-          />
-        </Advanced>
 
         {error && <InlineAlert>{error}</InlineAlert>}
       </Workspace>

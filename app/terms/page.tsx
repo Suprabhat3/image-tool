@@ -162,7 +162,7 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           The tools are built with open-source software, including pdf-lib, PDF.js, jsPDF, browser-image-compression,
-          heic2any, Mammoth, docx, SheetJS, html2canvas, JSZip and Marked. Each is used under its own licence, and nothing
+          heic2any, docx-editor, pptx-renderer, docx, SheetJS, html2canvas, JSZip and Marked. Each is used under its own licence, and nothing
           in these terms limits your rights under those licences.
         </p>
       </>

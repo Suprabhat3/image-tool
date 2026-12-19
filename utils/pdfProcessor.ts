@@ -1,6 +1,4 @@
-import mammoth from 'mammoth';
 import { PDFDocument, PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, StandardFonts, rgb, degrees } from 'pdf-lib';
-import { convertHtmlToPdf, applyDefaultContentStyles } from './htmlToPdf';
 import { buildImagesPdf, canvasToBlob, decodeImage, drawToCanvas, makeThumbnail, type ImagesPdfOptions } from './imagesToPdf';
 
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -63,45 +61,16 @@ export function isDocxFile(file: File): boolean {
   return name.endsWith('.docx') || file.type === DOCX_MIME;
 }
 
-function applyDocxContentStyles(container: HTMLElement): void {
-  applyDefaultContentStyles(container);
-  container.style.fontFamily = "'Times New Roman', Times, serif";
-  container.style.fontSize = '12pt';
-}
-
-/**
- * Convert a Word document (.docx) to PDF in the browser
- */
+/** A Word document (.docx) as a PDF with the document's own pages. Runs in the browser. */
 export async function convertDocxToPdf(
   file: File,
-  options: PDFOptions = { pageSize: 'a4', orientation: 'portrait', margin: 10 }
+  onProgress?: (done: number, total: number) => void
 ): Promise<File> {
   if (!isDocxFile(file)) {
     throw new Error('Please upload a valid .docx Word document.');
   }
-
-  const arrayBuffer = await file.arrayBuffer();
-  const { value: html, messages } = await mammoth.convertToHtml(
-    { arrayBuffer },
-    {
-      convertImage: mammoth.images.imgElement((image) =>
-        image.read('base64').then((imageBuffer) => ({
-          src: `data:${image.contentType};base64,${imageBuffer}`,
-        }))
-      ),
-    }
-  );
-
-  if (messages.length > 0) {
-    console.warn('DOCX conversion warnings:', messages);
-  }
-
-  if (!html.replace(/<[^>]+>/g, '').trim()) {
-    throw new Error('Could not extract readable content from this document.');
-  }
-
-  const pdfName = file.name.replace(/\.[^/.]+$/, '') + '.pdf';
-  return convertHtmlToPdf(html, options, pdfName, applyDocxContentStyles);
+  const { renderDocxToPdf } = await import('./docxToPdf');
+  return renderDocxToPdf(file, onProgress);
 }
 
 export type PageNumberPosition =
