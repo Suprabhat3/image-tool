@@ -7,7 +7,7 @@
  * ImageResponse can't read CSS custom properties.
  */
 import { ImageResponse } from "next/og";
-import { siteName } from "@/lib/seo";
+import { siteName, siteUrl } from "@/lib/seo";
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
@@ -16,9 +16,12 @@ const CARD = "#fffdf8";
 const INK = "#1d1c1a";
 const INK_2 = "#45423b";
 const RULE = "#ddd5c3";
+const LINE = "#cfc6b2";
 const MANILA = "#e6c987";
 const MANILA_DEEP = "#d4ad5f";
+const MANILA_SHADE = "#b98f45";
 const IMAGE_GREEN = "#2e6b47";
+const IMAGE_TINT = "#dcebdf";
 const PDF_BLUE = "#24508f";
 const STAMP_RED = "#b3362b";
 
@@ -26,6 +29,10 @@ const STAMP_RED = "#b3362b";
 export const LOGO_MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M3 9.5a2 2 0 0 1 2-2h6.2l2.2 2.4H27a2 2 0 0 1 2 2V25a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#d4ad5f"/><rect x="6" y="4" width="9" height="5" rx="1.4" fill="#2e6b47"/><rect x="16.5" y="5.5" width="9" height="5" rx="1.4" fill="#24508f"/><path d="M3 13a2 2 0 0 1 2-2h22a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#e6c987"/><path d="M9 17.5h14M9 21.5h9" stroke="#4f3b18" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
 export const LOGO_MARK_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(LOGO_MARK_SVG)}`;
+
+/** A small landscape "photo": sky, sun and two hills, for the image sheet. */
+const PHOTO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 104"><rect width="160" height="104" fill="${IMAGE_TINT}"/><circle cx="118" cy="30" r="13" fill="${MANILA_DEEP}"/><path d="M0 104 L0 74 L44 36 L84 72 L104 56 L160 96 L160 104 Z" fill="${IMAGE_GREEN}"/><path d="M0 104 L0 90 L30 76 L70 104 Z" fill="#245638"/></svg>`;
+const PHOTO_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(PHOTO_SVG)}`;
 
 type FontEntry = { name: string; data: ArrayBuffer; weight: 400 | 700 | 900; style: "normal" };
 
@@ -59,6 +66,41 @@ async function loadFonts(heavyText: string, typeText: string): Promise<FontEntry
 
 const STAMP_TOP = "DONE";
 const STAMP_BOTTOM = "NEVER LEFT THIS DEVICE";
+const DEFAULT_PROMISES = ["NO UPLOAD", "NO SIGN-UP", "NO WATERMARK"];
+const TAB_LABELS = ["IMAGE", "PDF"];
+
+/** Width of the headline column, in px. */
+const HEADING_WIDTH = 610;
+
+/**
+ * Largest headline size whose words wrap into at most three lines inside
+ * HEADING_WIDTH. Satori can't measure text for us, so this estimates with a
+ * per-character width that errs wide for Archivo Black-style glyphs.
+ */
+function fitHeading(text: string): number {
+  const words = text.split(" ");
+  for (const size of [96, 86, 76, 68, 60, 54]) {
+    const charW = size * 0.56;
+    let lines = 1;
+    let used = 0;
+    for (const word of words) {
+      const w = word.length * charW;
+      const next = used === 0 ? w : used + charW * 0.5 + w;
+      if (next <= HEADING_WIDTH) used = next;
+      else {
+        lines += 1;
+        used = w;
+      }
+    }
+    if (lines <= 3) return size;
+  }
+  return 50;
+}
+
+/** Keeps a number with its unit ("100 KB") on one line. */
+function keepUnits(text: string): string {
+  return text.replace(/(\d) (KB|MB|GB|%|px)\b/g, "$1\u00a0$2");
+}
 
 interface CardOptions {
   /** Big heading. */
@@ -67,21 +109,190 @@ interface CardOptions {
   eyebrow?: string;
   /** Tab colour for the eyebrow. */
   drawer?: "image" | "pdf";
-  /** Line under the heading. */
-  subline?: string;
+  /** Short promises under the heading. */
+  promises?: string[];
+}
+
+/** A diamond bullet, like the ones on the homepage. */
+function Diamond() {
+  return <div style={{ display: "flex", width: 12, height: 12, background: STAMP_RED, transform: "rotate(45deg)" }} />;
+}
+
+/** Ruled text lines on a sheet of paper. */
+function Lines({ widths, color = LINE }: { widths: number[]; color?: string }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+      {widths.map((w, i) => (
+        <div key={i} style={{ display: "flex", width: w, height: 8, borderRadius: 4, background: color }} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The illustration: a manila folder holding a photo and a PDF, stamped DONE.
+ * Drawn with plain boxes in a 430×440 frame.
+ */
+function FolderArt({ type }: { type?: string }) {
+  return (
+    <div style={{ display: "flex", position: "relative", width: 430, height: 440 }}>
+      {/* Back of the folder. */}
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 92,
+          width: 430,
+          height: 330,
+          background: MANILA_DEEP,
+          borderRadius: 16,
+        }}
+      />
+
+      {/* PDF page, leaning right. */}
+      <div
+        style={{
+          position: "absolute",
+          left: 196,
+          top: 8,
+          width: 196,
+          height: 250,
+          display: "flex",
+          flexDirection: "column",
+          padding: "22px 22px",
+          background: CARD,
+          border: `2px solid ${RULE}`,
+          borderRadius: 8,
+          transform: "rotate(7deg)",
+          boxShadow: "0 6px 0 rgba(29, 28, 26, 0.08)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignSelf: "flex-start",
+            padding: "3px 10px",
+            background: PDF_BLUE,
+            color: "#ffffff",
+            borderRadius: 4,
+            fontFamily: type,
+            fontWeight: 700,
+            fontSize: 17,
+            letterSpacing: 1,
+          }}
+        >
+          PDF
+        </div>
+        <div style={{ display: "flex", marginTop: 20 }}>
+          <Lines widths={[148, 132, 150, 110, 140, 96]} />
+        </div>
+      </div>
+
+      {/* Photo print, leaning left. */}
+      <div
+        style={{
+          position: "absolute",
+          left: 34,
+          top: 30,
+          width: 206,
+          height: 236,
+          display: "flex",
+          flexDirection: "column",
+          padding: 16,
+          background: CARD,
+          border: `2px solid ${RULE}`,
+          borderRadius: 8,
+          transform: "rotate(-6deg)",
+          boxShadow: "0 6px 0 rgba(29, 28, 26, 0.08)",
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
+        <img src={PHOTO_DATA_URI} width={170} height={110} style={{ borderRadius: 4 }} />
+        <div style={{ display: "flex", marginTop: 18 }}>
+          <Lines widths={[132, 104]} />
+        </div>
+      </div>
+
+      {/* Index tabs on the front flap. */}
+      {TAB_LABELS.map((label, i) => (
+        <div
+          key={label}
+          style={{
+            position: "absolute",
+            left: i === 0 ? 26 : 172,
+            top: 190,
+            width: 130,
+            height: 44,
+            display: "flex",
+            justifyContent: "center",
+            paddingTop: 7,
+            background: i === 0 ? IMAGE_GREEN : PDF_BLUE,
+            color: "#ffffff",
+            borderRadius: "12px 12px 0 0",
+            fontFamily: type,
+            fontWeight: 700,
+            fontSize: 19,
+            letterSpacing: 2,
+          }}
+        >
+          {label}
+        </div>
+      ))}
+
+      {/* Front flap. */}
+      <div
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 226,
+          width: 430,
+          height: 214,
+          display: "flex",
+          background: MANILA,
+          borderTop: `4px solid ${MANILA_SHADE}`,
+          borderRadius: "6px 6px 16px 16px",
+        }}
+      />
+
+      {/* Rubber stamp across the flap. */}
+      <div
+        style={{
+          position: "absolute",
+          left: 50,
+          top: 262,
+          width: 330,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          padding: "12px 0 14px",
+          border: `6px solid ${STAMP_RED}`,
+          borderRadius: 14,
+          color: STAMP_RED,
+          fontFamily: type,
+          fontWeight: 700,
+          transform: "rotate(-8deg)",
+          background: "rgba(255, 253, 248, 0.55)",
+        }}
+      >
+        <div style={{ display: "flex", fontSize: 60, letterSpacing: 10, lineHeight: 1 }}>{STAMP_TOP}</div>
+        <div style={{ display: "flex", marginTop: 8, fontSize: 19, letterSpacing: 2 }}>{STAMP_BOTTOM}</div>
+      </div>
+    </div>
+  );
 }
 
 /** 1200×630 social card in the Stamp & Folder style. */
-export async function renderSocialCard({ heading, eyebrow, drawer, subline }: CardOptions) {
-  const sub = subline ?? "Free. No sign-up. Your files stay on your device.";
+export async function renderSocialCard({ heading, eyebrow, drawer, promises = DEFAULT_PROMISES }: CardOptions) {
+  const domain = new URL(siteUrl).host;
+  const title = keepUnits(heading);
   const fonts = await loadFonts(
-    `${siteName}${heading}`,
-    `${eyebrow ?? ""}${sub}${STAMP_TOP}${STAMP_BOTTOM}·`,
+    `${siteName}${title}`,
+    `${eyebrow ?? ""}${promises.join("")}${domain}${STAMP_TOP}${STAMP_BOTTOM}${TAB_LABELS.join("")}PDF`,
   );
   const heavy = fonts.some((f) => f.name === "Archivo") ? "Archivo" : undefined;
   const type = fonts.some((f) => f.name === "Courier Prime") ? "Courier Prime" : undefined;
   const tabColor = drawer === "pdf" ? PDF_BLUE : drawer === "image" ? IMAGE_GREEN : INK;
-  const headingSize = heading.length > 44 ? 64 : heading.length > 28 ? 76 : 88;
+  const headingSize = fitHeading(title);
 
   return new ImageResponse(
     (
@@ -93,96 +304,96 @@ export async function renderSocialCard({ heading, eyebrow, drawer, subline }: Ca
           flexDirection: "column",
           background: PAPER,
           color: INK,
-          position: "relative",
           fontFamily: heavy,
+          borderTop: `14px solid ${INK}`,
         }}
       >
-        {/* Card-stock sheet with a ruled top line. */}
+        {/* Masthead: brand on the left, address on the right. */}
         <div
           style={{
             display: "flex",
-            flexDirection: "column",
-            margin: "48px 56px 0",
-            padding: "40px 48px",
-            height: 430,
-            background: CARD,
-            border: `2px solid ${RULE}`,
-            borderRadius: 16,
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "34px 64px 0",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
-            <img src={LOGO_MARK_DATA_URI} width={64} height={64} />
-            <div style={{ fontSize: 44, fontWeight: 900, letterSpacing: -1 }}>{siteName}</div>
+            <img src={LOGO_MARK_DATA_URI} width={54} height={54} />
+            <div style={{ display: "flex", fontSize: 38, fontWeight: 900, letterSpacing: -1 }}>{siteName}</div>
           </div>
+          <div style={{ display: "flex", fontFamily: type, fontWeight: 700, fontSize: 24, color: INK_2 }}>{domain}</div>
+        </div>
 
-          {eyebrow ? (
-            <div style={{ display: "flex", marginTop: 34 }}>
-              <div
-                style={{
-                  display: "flex",
-                  padding: "6px 16px",
-                  background: tabColor,
-                  color: "#ffffff",
-                  borderRadius: "8px 8px 0 0",
-                  fontFamily: type,
-                  fontWeight: 700,
-                  fontSize: 22,
-                  letterSpacing: 2,
-                }}
-              >
-                {eyebrow}
-              </div>
-            </div>
-          ) : null}
-
+        <div style={{ display: "flex", flex: 1, padding: "0 50px 0 64px" }}>
+          {/* Message column. */}
           <div
             style={{
               display: "flex",
-              marginTop: eyebrow ? 14 : 40,
-              maxWidth: 660,
-              fontSize: headingSize,
-              fontWeight: 900,
-              lineHeight: 1.02,
-              letterSpacing: -2,
+              flexDirection: "column",
+              justifyContent: "center",
+              width: HEADING_WIDTH,
+              paddingBottom: 18,
             }}
           >
-            {heading}
+            {eyebrow ? (
+              <div style={{ display: "flex", marginBottom: 18 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    padding: "6px 16px",
+                    background: tabColor,
+                    color: "#ffffff",
+                    borderRadius: 8,
+                    fontFamily: type,
+                    fontWeight: 700,
+                    fontSize: 22,
+                    letterSpacing: 2,
+                  }}
+                >
+                  {eyebrow}
+                </div>
+              </div>
+            ) : null}
+
+            <div
+              style={{
+                display: "flex",
+                fontSize: headingSize,
+                fontWeight: 900,
+                lineHeight: 1.0,
+                letterSpacing: -2.5,
+              }}
+            >
+              {title}
+            </div>
+
+            <div style={{ display: "flex", flexWrap: "wrap", columnGap: 30, rowGap: 12, marginTop: 34 }}>
+              {promises.map((p) => (
+                <div
+                  key={p}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    fontFamily: type,
+                    fontWeight: 700,
+                    fontSize: 23,
+                    letterSpacing: 1,
+                    color: INK,
+                  }}
+                >
+                  <Diamond />
+                  {p}
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div style={{ display: "flex", marginTop: "auto", fontFamily: type, fontWeight: 700, fontSize: 26, color: INK_2 }}>
-            {sub}
+          {/* Illustration column. */}
+          <div style={{ display: "flex", flex: 1, alignItems: "flex-end", justifyContent: "flex-end", paddingBottom: 26 }}>
+            <FolderArt type={type} />
           </div>
-        </div>
-
-        {/* Manila folder edge along the bottom, with drawer tabs. */}
-        <div style={{ display: "flex", position: "absolute", left: 0, right: 0, bottom: 0, height: 120 }}>
-          <div style={{ position: "absolute", left: 120, bottom: 92, width: 170, height: 34, background: IMAGE_GREEN, borderRadius: "10px 10px 0 0" }} />
-          <div style={{ position: "absolute", left: 310, bottom: 92, width: 170, height: 34, background: PDF_BLUE, borderRadius: "10px 10px 0 0" }} />
-          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 96, background: MANILA, borderTop: `4px solid ${MANILA_DEEP}` }} />
-        </div>
-
-        {/* Rubber stamp. */}
-        <div
-          style={{
-            position: "absolute",
-            right: 70,
-            top: 190,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            padding: "14px 26px",
-            border: `7px solid ${STAMP_RED}`,
-            borderRadius: 14,
-            color: STAMP_RED,
-            fontFamily: type,
-            fontWeight: 700,
-            transform: "rotate(-9deg)",
-            background: "rgba(247, 243, 234, 0.85)",
-          }}
-        >
-          <div style={{ display: "flex", fontSize: 64, letterSpacing: 8, lineHeight: 1 }}>{STAMP_TOP}</div>
-          <div style={{ display: "flex", marginTop: 8, fontSize: 20, letterSpacing: 2 }}>{STAMP_BOTTOM}</div>
         </div>
       </div>
     ),

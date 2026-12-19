@@ -1,4 +1,4 @@
-/* TinyTools offline service worker.
+/* NothingUploaded offline service worker.
  *
  * Template only: scripts/build-sw.mjs prepends `self.__TT_BUILD` (the build ID and
  * every page and file of that build) and writes the result to public/sw.js.

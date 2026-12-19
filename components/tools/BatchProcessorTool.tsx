@@ -155,7 +155,7 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
   const downloadZip = async (files: File[]) => {
     setZipping(true);
     try {
-      await downloadFilesAsZip(files, "tinytools-images.zip");
+      await downloadFilesAsZip(files, "nothinguploaded-images.zip");
     } catch {
       const msg = "We couldn’t build the ZIP file. Try downloading the images one by one from the list.";
       setError(msg);

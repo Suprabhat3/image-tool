@@ -10,7 +10,7 @@ import { buildPageMetadata, breadcrumbLd } from "@/lib/seo";
 export const metadata = buildPageMetadata({
   title: "Features — Private, On-Device Image & PDF Tools",
   description:
-    "What TinyTools can do: compress and resize images, convert formats, batch process, merge, split and compress PDFs, and convert Office files to PDF, all on your device with no uploads.",
+    "What NothingUploaded can do: compress and resize images, convert formats, batch process, merge, split and compress PDFs, and convert Office files to PDF, all on your device with no uploads.",
   keywords: [
     "image tool features",
     "client-side processing",
@@ -236,7 +236,7 @@ export default function Features() {
               </p>
               <div className="mt-6 overflow-x-auto rounded-md border border-rule bg-card">
                 <table className="w-full min-w-[34rem] border-collapse text-left">
-                  <caption className="sr-only">TinyTools compared with typical upload-based file sites</caption>
+                  <caption className="sr-only">NothingUploaded compared with typical upload-based file sites</caption>
                   <thead>
                     <tr className="border-b-2 border-ink">
                       <th scope="col" className="w-1/4 px-4 py-3 text-sm font-semibold text-ink-3">

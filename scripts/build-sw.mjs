@@ -29,6 +29,7 @@ const outPath = join(publicDir, "sw.js");
 const PUBLIC_INCLUDE = [
   /^fonts\/.+\.woff2$/,
   /^android-chrome-\d+x\d+\.png$/,
+  /^maskable-\d+x\d+\.png$/,
   /^apple-touch-icon\.png$/,
   /^favicon-\d+x\d+\.png$/,
 ];

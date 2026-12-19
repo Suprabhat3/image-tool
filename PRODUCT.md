@@ -39,7 +39,7 @@ Files are processed on the visitor's own device and never uploaded. No account, 
 
 ## Brand Commitments
 
-- Name: **TinyTools** (kept for now; a rename may come later, so the name should live in one constant).
+- Name: **NothingUploaded**, at nothinguploaded.site. The name lives in one constant (`siteName` in lib/seo.ts).
 - Full visual rebrand approved: new logo and identity replace the mint/glass look.
 - Voice: plain and reassuring. Short, clear, no hype. Example: "Your file never leaves this device."
 

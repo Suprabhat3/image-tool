@@ -11,7 +11,7 @@ import { buildPageMetadata, faqPageLd, breadcrumbLd } from "@/lib/seo";
 export const metadata = buildPageMetadata({
   title: "FAQ — How Our Private Image & PDF Tools Work",
   description:
-    "Answers about TinyTools: how in-browser processing works, how to check nothing is uploaded, supported formats, file sizes and what to do when something goes wrong.",
+    "Answers about NothingUploaded: how in-browser processing works, how to check nothing is uploaded, supported formats, file sizes and what to do when something goes wrong.",
   keywords: [
     "image tool faq",
     "private pdf tools",
@@ -33,7 +33,7 @@ const FAQ_GROUPS = [
     title: "General",
     faqs: [
       {
-        q: "What is TinyTools?",
+        q: "What is NothingUploaded?",
         a: "A free set of image and PDF tools: compress, crop, resize and convert images, and merge, split, compress, rotate and convert PDFs. They run in your web browser. Nothing is installed and nothing you open is uploaded.",
       },
       {

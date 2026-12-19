@@ -7,7 +7,7 @@ import { buildPageMetadata, siteName } from "@/lib/seo";
 export const metadata = buildPageMetadata({
   title: "Privacy Policy — Your Files Never Leave Your Device",
   description:
-    "TinyTools privacy policy: files are processed in your browser and never uploaded or stored. No accounts, no cookies, no analytics or advertising. What happens, and what doesn’t.",
+    "NothingUploaded privacy policy: files are processed in your browser and never uploaded or stored. No accounts, no cookies, no analytics or advertising. What happens, and what doesn’t.",
   keywords: ["private image tool", "no upload pdf tools", "privacy first file tools", "client-side processing privacy"],
   path: "/privacy",
 });

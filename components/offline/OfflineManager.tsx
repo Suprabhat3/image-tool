@@ -266,11 +266,11 @@ export default function OfflineManager() {
     );
   } else if (offer.open) {
     const size = formatMB(s.transferBytes);
-    announcement = "Use TinyTools without internet? Actions available.";
+    announcement = "Use NothingUploaded without internet? Actions available.";
     card = (
       <Card
         icon={<CloudDownload className="size-5 text-image" />}
-        title="Use TinyTools without internet?"
+        title="Use NothingUploaded without internet?"
         onClose={offer.dismiss}
         closeLabel="Not now"
       >

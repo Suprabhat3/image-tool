@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import { siteName } from "@/lib/seo";
 
 /**
- * TinyTools mark: a small manila folder with a green (Image) and blue (PDF)
+ * NothingUploaded mark: a small manila folder with a green (Image) and blue (PDF)
  * index tab. The wordmark is set in Archivo, wide and heavy, like a
  * label-maker strip. The name comes from one constant so a rename is a
  * one-line change.
@@ -20,17 +20,33 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ className, tone = "ink" }: { className?: string; tone?: "ink" | "light" }) {
+/** "NothingUploaded" -> ["Nothing", "Uploaded"]: where the wordmark may break. */
+const nameParts = siteName.split(/(?<=[a-z])(?=[A-Z])/);
+
+/**
+ * `stack` sets the name on two lines below the xl breakpoint, so the header
+ * keeps room for its buttons on phones and tablets.
+ */
+export function Logo({
+  className,
+  tone = "ink",
+  stack = false,
+}: {
+  className?: string;
+  tone?: "ink" | "light";
+  stack?: boolean;
+}) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <LogoMark />
       <span
         className={cn(
-          "text-xl font-black tracking-[-0.02em] [font-stretch:118%]",
+          "font-black tracking-[-0.02em] [font-stretch:118%]",
+          stack ? "flex flex-col text-[15px] leading-[0.95] xl:flex-row xl:text-xl xl:leading-normal" : "text-xl",
           tone === "light" ? "text-white" : "text-ink",
         )}
       >
-        {siteName}
+        {stack ? nameParts.map((part) => <span key={part}>{part}</span>) : siteName}
       </span>
     </span>
   );

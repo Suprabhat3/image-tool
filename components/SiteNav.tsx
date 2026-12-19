@@ -98,7 +98,7 @@ export default function SiteNav() {
           aria-current={pathname === "/" ? "page" : undefined}
           className="target -ml-1 flex shrink-0 items-center rounded-md px-1 focus-visible:outline-marker"
         >
-          <Logo tone="light" />
+          <Logo tone="light" stack />
           <span className="sr-only"> home</span>
         </Link>
 
@@ -113,7 +113,7 @@ export default function SiteNav() {
                 href={drawer.href}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-2 rounded-t-[9px] px-4 font-semibold transition-[height,background-color] duration-150 focus-visible:outline-marker",
+                  "relative flex items-center gap-2 whitespace-nowrap rounded-t-[9px] px-3 font-semibold lg:px-4 transition-[height,background-color] duration-150 focus-visible:outline-marker",
                   // An open drawer's tab rises and joins the paper below it.
                   open ? "h-11 bg-paper text-ink" : cn("h-9", tone),
                 )}
@@ -133,7 +133,7 @@ export default function SiteNav() {
               href={page.href}
               aria-current={isCurrent(page.href) ? "page" : undefined}
               className={cn(
-                "mb-1.5 flex h-9 items-center rounded-md px-2.5 text-sm font-medium text-white/80 hover:text-white focus-visible:outline-marker lg:px-3",
+                "mb-1.5 flex h-9 items-center whitespace-nowrap rounded-md px-2 text-sm font-medium text-white/80 hover:text-white focus-visible:outline-marker lg:px-3",
                 "aria-[current=page]:text-white aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[6px]",
                 page.href === "/privacy" && "hidden lg:flex",
               )}
@@ -149,14 +149,14 @@ export default function SiteNav() {
             onClick={openPalette}
             aria-haspopup="dialog"
             aria-keyshortcuts="Control+K Meta+K"
-            className="target inline-flex h-9 items-center gap-2 rounded-md border border-white/25 px-3 text-sm font-semibold text-white hover:border-white/60 hover:bg-white/10 focus-visible:outline-marker"
+            className="target inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-md border border-white/25 px-2.5 text-sm min-[380px]:px-3 font-semibold text-white hover:border-white/60 hover:bg-white/10 focus-visible:outline-marker"
           >
             <Search aria-hidden className="size-4" />
-            <span>
+            <span className="sr-only min-[380px]:not-sr-only">
               Search<span className="hidden lg:inline"> tools</span>
             </span>
             {shortcut && (
-              <kbd className="hidden rounded-sm border border-white/25 px-1.5 py-px font-sans text-xs font-medium text-white/75 sm:inline">
+              <kbd className="hidden rounded-sm border border-white/25 px-1.5 py-px font-sans text-xs font-medium text-white/75 xl:inline">
                 {shortcut}
               </kbd>
             )}

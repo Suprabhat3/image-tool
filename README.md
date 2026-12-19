@@ -1,8 +1,8 @@
-# ImageTool: Power & Privacy, On-Device.
+# NothingUploaded: Power & Privacy, On-Device.
 
-ImageTool is a modern, blazingly fast Next.js application designed to compress, resize, and crop your images without ever communicating with a server. It runs entirely within your browser utilizing cutting-edge Web APIs, ensuring that your privacy is truly maintained and loading spinners are eliminated.
+NothingUploaded is a modern, blazingly fast Next.js application designed to compress, resize, and crop your images without ever communicating with a server. It runs entirely within your browser utilizing cutting-edge Web APIs, ensuring that your privacy is truly maintained and loading spinners are eliminated.
 
-![ImageTool Preview](/public/image-logo.png)
+![NothingUploaded Preview](/public/image-logo.png)
 
 ## Features
 

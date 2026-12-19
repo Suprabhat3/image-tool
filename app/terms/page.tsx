@@ -6,8 +6,8 @@ import { buildPageMetadata, siteName } from "@/lib/seo";
 export const metadata = buildPageMetadata({
   title: "Terms and Conditions",
   description:
-    "The terms for using TinyTools: free image and PDF tools that run in your browser. Your files stay yours, use the tools lawfully, and check results before you rely on them.",
-  keywords: ["tinytools terms", "terms of use", "terms and conditions"],
+    "The terms for using NothingUploaded: free image and PDF tools that run in your browser. Your files stay yours, use the tools lawfully, and check results before you rely on them.",
+  keywords: ["nothinguploaded terms", "terms of use", "terms and conditions"],
   path: "/terms",
 });
 
