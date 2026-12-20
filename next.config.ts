@@ -8,6 +8,13 @@ const nextConfig: NextConfig = {
       "fs/promises": { browser: "./utils/emptyModule.ts" },
     },
   },
+  async rewrites() {
+    // Keep the original image URLs working for cached link previews.
+    return [
+      { source: "/opengraph-image", destination: "/nothinguploaded-print-shop.jpg" },
+      { source: "/twitter-image", destination: "/nothinguploaded-print-shop.jpg" },
+    ];
+  },
   async headers() {
     return [
       {

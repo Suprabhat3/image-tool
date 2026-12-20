@@ -119,6 +119,9 @@ export default function Home() {
 
         <div className="mx-auto w-full max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">
           <IntentLinks title="Popular jobs" slugs={["compress-image-to-100kb","heic-to-jpg","jpg-to-pdf","resize-photo-for-passport","compress-image-to-50kb","png-to-jpg","compress-pdf-to-1mb","delete-pages-from-pdf"]} />
+        </div>
+
+        <div className="mx-auto w-full max-w-6xl px-4 pt-20 sm:px-6 sm:pt-28">
           <ProofSection />
         </div>
 
