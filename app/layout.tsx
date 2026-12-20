@@ -5,6 +5,7 @@ import Toaster from "@/components/Toaster";
 import OfflineManager from "@/components/offline/OfflineManager";
 import JsonLd from "@/components/JsonLd";
 import { siteName, siteUrl, webSiteLd } from "@/lib/seo";
+import { offlineBannerScript } from "@/lib/offline-keys";
 
 const archivo = Archivo({
   variable: "--font-archivo",
@@ -56,11 +57,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${archivo.variable} ${courier.variable}`}>
+    // suppressHydrationWarning: the pre-paint script may set data-offline-banner on <html>.
+    <html lang="en" className={`${archivo.variable} ${courier.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Decides before first paint whether to hide the offline banner, so it never pops in or out late. */}
+        <script dangerouslySetInnerHTML={{ __html: offlineBannerScript(process.env.NODE_ENV !== "production") }} />
+      </head>
       <body className="min-h-dvh bg-paper text-ink font-sans antialiased">
         <a
           href="#main"
-          className="sr-only-focusable fixed left-3 top-3 z-[200] rounded-md bg-ink px-4 py-2 font-semibold text-white"
+          className="sr-only-focusable fixed left-3 top-3 z-200 rounded-md bg-ink px-4 py-2 font-semibold text-white"
         >
           Skip to content
         </a>

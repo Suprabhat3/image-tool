@@ -174,7 +174,7 @@ export default function OfflineSettings() {
           </p>
         )}
         {s.error !== "stale" && (
-          <Button size="md" variant="image" className="mt-4" onClick={enableOffline} disabled={!s.online}>
+          <Button size="md" variant="image" className="mt-4" onClick={() => enableOffline("page")} disabled={!s.online}>
             <CloudDownload aria-hidden className="size-5" />
             {resuming || s.error ? "Finish saving" : `Save for offline${size ? ` (about ${size})` : ""}`}
           </Button>

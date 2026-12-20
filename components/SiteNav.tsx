@@ -9,6 +9,7 @@ import { Logo } from "@/components/ui/Logo";
 import { usePlatform } from "@/hooks/usePlatform";
 import CommandPalette from "@/components/site/CommandPalette";
 import { DRAWERS, type DrawerKey } from "@/components/site/catalog";
+import OfflineBanner from "@/components/offline/OfflineBanner";
 
 const PAGES = [
   { href: "/tools", label: "All tools" },
@@ -91,6 +92,7 @@ export default function SiteNav() {
   const shortcut = ready && !isTouch ? `${modKey} K` : null;
 
   return (
+    <>
     <header className="sticky top-0 z-50 bg-ink text-white">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-6">
         <Link
@@ -205,7 +207,7 @@ export default function SiteNav() {
                       href={drawer.href}
                       aria-current={isCurrent(drawer.href) ? "page" : undefined}
                       className={cn(
-                        "target inline-flex items-center rounded-t-[8px] px-3 font-type text-sm font-bold uppercase tracking-wide",
+                        "target inline-flex items-center rounded-t-md px-3 font-type text-sm font-bold uppercase tracking-wide",
                         menuTone[key],
                         "aria-[current=page]:underline aria-[current=page]:underline-offset-4",
                       )}
@@ -256,5 +258,8 @@ export default function SiteNav() {
 
       <CommandPalette dialogRef={paletteRef} showKeyHints={ready && !isTouch} />
     </header>
+    {/* Outside the sticky header: it scrolls away with the page instead of taking screen space. */}
+    <OfflineBanner />
+    </>
   );
 }

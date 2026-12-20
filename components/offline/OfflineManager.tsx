@@ -10,91 +10,12 @@ import { hasUnsavedWork } from "@/hooks/useUnsavedChanges";
 import {
   applyUpdate,
   enableOffline,
-  formatMB,
   startOffline,
   useOffline,
   type OfflineState,
 } from "@/lib/offline";
 
-const OFFER_KEY = "tinytools:offline-offer";
-/** After "Not now", ask again after this long. */
-const OFFER_SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 const OFFLINE_PAGE = "/offline";
-
-interface OfferRecord {
-  dismissedAt?: number;
-  lastVisitDay?: string;
-}
-
-function readOfferRecord(): OfferRecord {
-  try {
-    return JSON.parse(localStorage.getItem(OFFER_KEY) || "{}") as OfferRecord;
-  } catch {
-    return {};
-  }
-}
-
-function writeOfferRecord(patch: OfferRecord) {
-  try {
-    localStorage.setItem(OFFER_KEY, JSON.stringify({ ...readOfferRecord(), ...patch }));
-  } catch {
-    // Private mode or storage full: the offer may simply come back later.
-  }
-}
-
-const today = () => new Date().toISOString().slice(0, 10);
-
-/**
- * Decides when to offer offline mode. Never on arrival (task first): only once
- * the visitor has got something from the site.
- *   - right after they download a result,
- *   - when they open the installed app,
- *   - or when they come back on another day.
- */
-function useOfferTrigger(eligible: boolean) {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!eligible) return;
-    const record = readOfferRecord();
-    if (record.dismissedAt && Date.now() - record.dismissedAt < OFFER_SNOOZE_MS) return;
-
-    const returning = !!record.lastVisitDay && record.lastVisitDay !== today();
-    writeOfferRecord({ lastVisitDay: today() });
-
-    const timers: number[] = [];
-    const show = (delay: number) => {
-      timers.push(
-        window.setTimeout(function attempt() {
-          // Never over an open modal dialog: it would be missed (and inert). Try again shortly.
-          if (document.querySelector("dialog:modal")) timers.push(window.setTimeout(attempt, 4000));
-          else setOpen(true);
-        }, delay),
-      );
-    };
-
-    // Every tool saves results through <a download> (clicked by the user or by code).
-    const onClick = (e: MouseEvent) => {
-      if ((e.target as Element | null)?.closest?.("a[download]")) show(1500);
-    };
-    document.addEventListener("click", onClick, true);
-
-    if (window.matchMedia("(display-mode: standalone)").matches) show(4000);
-    else if (returning) show(20000);
-
-    return () => {
-      document.removeEventListener("click", onClick, true);
-      timers.forEach(clearTimeout);
-    };
-  }, [eligible]);
-
-  const dismiss = () => {
-    writeOfferRecord({ dismissedAt: Date.now() });
-    setOpen(false);
-  };
-
-  return { open: open && eligible, dismiss, close: () => setOpen(false) };
-}
 
 function Card({
   icon,
@@ -166,9 +87,10 @@ const ERROR_TEXT: Record<NonNullable<OfflineState["error"]>, string> = {
 };
 
 /**
- * Offline mode, everywhere: registers the service worker, offers offline use at
- * the right moment, shows download progress and "new version ready", and says
- * when the device is offline. Mounted once in the root layout.
+ * Offline mode, everywhere: registers the service worker, shows download
+ * progress and "new version ready", and says when the device is offline.
+ * Offering offline use is the banner's job (OfflineBanner, under the navbar).
+ * Mounted once in the root layout.
  */
 export default function OfflineManager() {
   const s = useOffline();
@@ -182,13 +104,13 @@ export default function OfflineManager() {
     startOffline();
   }, []);
 
-  const offer = useOfferTrigger(s.checked && s.supported && !s.enabled && s.online && !onOfflinePage);
-
-  // The Offline mode page shows its own status, progress and update button; don't repeat them here.
+  // The Offline mode page and the offline banner (under the navbar) show their own
+  // status and progress; these cards cover everything else, without repeating them.
   const showUpdate = s.updateReady && !hidden.update && !onOfflinePage;
-  const showProgress = s.startedHere && s.downloading && !hidden.progress && !onOfflinePage;
-  const showError = s.startedHere && !s.downloading && !!s.error && !hidden.error && !onOfflinePage;
-  const showDone = s.startedHere && !s.downloading && s.ready && !hidden.done && !onOfflinePage;
+  const mine = s.startedHere && s.startedFrom !== "banner" && !onOfflinePage;
+  const showProgress = mine && s.downloading && !hidden.progress;
+  const showError = mine && !s.downloading && !!s.error && !hidden.error;
+  const showDone = mine && !s.downloading && s.ready && !hidden.done;
 
   // "Ready" confirms and then gets out of the way; the Offline mode page keeps the status.
   useEffect(() => {
@@ -248,7 +170,7 @@ export default function OfflineManager() {
         <p className="mt-1 text-sm text-ink-2">{ERROR_TEXT[s.error!]}</p>
         {s.error !== "stale" && (
           <div className="mt-3 flex gap-2">
-            <Button size="sm" onClick={enableOffline} disabled={!s.online}>
+            <Button size="sm" onClick={() => enableOffline("card")} disabled={!s.online}>
               Try again
             </Button>
           </div>
@@ -262,45 +184,6 @@ export default function OfflineManager() {
         <p className="mt-1 text-sm text-ink-2">
           Every tool now works without internet. Updates download by themselves when you’re online.
         </p>
-      </Card>
-    );
-  } else if (offer.open) {
-    const size = formatMB(s.transferBytes);
-    announcement = "Use NothingUploaded without internet? Actions available.";
-    card = (
-      <Card
-        icon={<CloudDownload className="size-5 text-image" />}
-        title="Use NothingUploaded without internet?"
-        onClose={offer.dismiss}
-        closeLabel="Not now"
-      >
-        <p className="mt-1 text-sm text-ink-2">
-          Save every tool on this device{size ? ` (about ${size})` : ""} to use them offline. Your files still never
-          leave your device.{" "}
-          <Link
-            href={OFFLINE_PAGE}
-            onClick={offer.close}
-            className="font-semibold whitespace-nowrap text-ink-2 underline underline-offset-2 hover:text-ink"
-          >
-            How it works
-          </Link>
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="image"
-            onClick={() => {
-              offer.close();
-              setHidden((h) => ({ ...h, progress: false, done: false, error: false }));
-              enableOffline();
-            }}
-          >
-            Save for offline
-          </Button>
-          <Button size="sm" variant="quiet" onClick={offer.dismiss}>
-            Not now
-          </Button>
-        </div>
       </Card>
     );
   }

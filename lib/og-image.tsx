@@ -6,6 +6,8 @@
  * Stamp & Folder palette, kept in sync with app/globals.css by hand because
  * ImageResponse can't read CSS custom properties.
  */
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { siteName, siteUrl } from "@/lib/seo";
 
@@ -37,31 +39,32 @@ const PHOTO_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(PH
 type FontEntry = { name: string; data: ArrayBuffer; weight: 400 | 700 | 900; style: "normal" };
 
 /**
- * Loads a subset of a Google font as TTF for Satori. Returns null when the
- * network is unavailable, so images still render with the built-in font.
+ * The card's two typefaces, shipped with the repo (lib/og-fonts, SIL Open Font
+ * License) rather than fetched from Google Fonts. Cards are drawn at build
+ * time by many workers at once, and depending on the network there made
+ * builds fail whenever a request was throttled or timed out.
  */
-async function loadGoogleFont(family: string, weight: number, text: string): Promise<ArrayBuffer | null> {
-  try {
-    const url = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}:wght@${weight}&text=${encodeURIComponent(text)}`;
-    const css = await (await fetch(url, { signal: AbortSignal.timeout(5000) })).text();
-    const match = css.match(/src: url\((.+?)\) format\('(opentype|truetype)'\)/);
-    if (!match) return null;
-    const res = await fetch(match[1], { signal: AbortSignal.timeout(5000) });
-    return res.ok ? await res.arrayBuffer() : null;
-  } catch {
-    return null;
-  }
-}
+const FONT_FILES = [
+  { name: "Archivo", file: "archivo-900.ttf", weight: 900 },
+  { name: "Courier Prime", file: "courier-prime-700.ttf", weight: 700 },
+] as const;
 
-async function loadFonts(heavyText: string, typeText: string): Promise<FontEntry[]> {
-  const [archivo, courier] = await Promise.all([
-    loadGoogleFont("Archivo", 900, heavyText),
-    loadGoogleFont("Courier Prime", 700, typeText),
-  ]);
-  const fonts: FontEntry[] = [];
-  if (archivo) fonts.push({ name: "Archivo", data: archivo, weight: 900, style: "normal" });
-  if (courier) fonts.push({ name: "Courier Prime", data: courier, weight: 700, style: "normal" });
-  return fonts;
+let fontsPromise: Promise<FontEntry[]> | null = null;
+
+/** Loads the fonts once per process. A missing file is skipped: that text falls back to the built-in font. */
+function loadFonts(): Promise<FontEntry[]> {
+  fontsPromise ??= Promise.all(
+    FONT_FILES.map(async ({ name, file, weight }): Promise<FontEntry | null> => {
+      try {
+        const buf = await readFile(join(process.cwd(), "lib", "og-fonts", file));
+        const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+        return { name, data, weight, style: "normal" };
+      } catch {
+        return null;
+      }
+    }),
+  ).then((list) => list.filter((f): f is FontEntry => f !== null));
+  return fontsPromise;
 }
 
 const STAMP_TOP = "DONE";
@@ -285,12 +288,11 @@ function FolderArt({ type }: { type?: string }) {
 export async function renderSocialCard({ heading, eyebrow, drawer, promises = DEFAULT_PROMISES }: CardOptions) {
   const domain = new URL(siteUrl).host;
   const title = keepUnits(heading);
-  const fonts = await loadFonts(
-    `${siteName}${title}`,
-    `${eyebrow ?? ""}${promises.join("")}${domain}${STAMP_TOP}${STAMP_BOTTOM}${TAB_LABELS.join("")}PDF`,
-  );
-  const heavy = fonts.some((f) => f.name === "Archivo") ? "Archivo" : undefined;
-  const type = fonts.some((f) => f.name === "Courier Prime") ? "Courier Prime" : undefined;
+  const fonts = await loadFonts();
+  // Never undefined: Satori crashes on `fontFamily: undefined` ("reading 'split'").
+  // An unknown name falls back to the built-in font instead.
+  const heavy = fonts.some((f) => f.name === "Archivo") ? "Archivo" : "sans-serif";
+  const type = fonts.some((f) => f.name === "Courier Prime") ? "Courier Prime" : "monospace";
   const tabColor = drawer === "pdf" ? PDF_BLUE : drawer === "image" ? IMAGE_GREEN : INK;
   const headingSize = fitHeading(title);
 

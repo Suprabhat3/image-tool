@@ -195,6 +195,13 @@
   }
 }
 
+/* Offline banner (components/offline/OfflineBanner.tsx): hidden before first paint
+   by the script in app/layout.tsx when this device already saved the site or the
+   visitor dismissed it, so it never appears and then vanishes. */
+html[data-offline-banner="off"] [data-offline-banner-slot] {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 1ms !important;
