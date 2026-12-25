@@ -41,23 +41,15 @@ function usePageThumbs(file: File | null, pages: number) {
   });
   useEffect(() => {
     if (!file || !pages) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const quick = await renderPdfThumbnails(file, Math.min(pages, 12), 160);
-        if (cancelled) return;
-        setState({ file, thumbs: quick, done: pages <= 12 });
-        if (pages > 12) {
-          const all = await renderPdfThumbnails(file, Math.min(pages, MAX_THUMBS), 160);
-          if (!cancelled) setState({ file, thumbs: all, done: true });
-        }
-      } catch {
-        if (!cancelled) setState({ file, thumbs: [], done: true });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    const controller = new AbortController();
+    const { signal } = controller;
+    renderPdfThumbnails(file, Math.min(pages, MAX_THUMBS), 160, {
+      signal,
+      early: { count: 12, onReady: (thumbs) => setState({ file, thumbs, done: false }) },
+    })
+      .then((thumbs) => !signal.aborted && setState({ file, thumbs, done: true }))
+      .catch(() => !signal.aborted && setState({ file, thumbs: [], done: true }));
+    return () => controller.abort();
   }, [file, pages]);
   return state.file === file ? state : { file, thumbs: [], done: false };
 }
@@ -155,7 +147,7 @@ export default function PdfRotateTool({ preset }: { preset?: PdfRotatePreset }) 
       setDownloaded(false);
     } catch (err) {
       console.error(err);
-      const msg = "The updated PDF couldn’t be made. The file may be damaged. Try opening and saving it again, then retry.";
+      const msg = "The updated PDF couldn’t be made. The file may be damaged, or too large for this device’s memory. Close other tabs and retry, or open the PDF and save a new copy.";
       setError(msg);
       toast(msg);
     } finally {
@@ -257,7 +249,7 @@ export default function PdfRotateTool({ preset }: { preset?: PdfRotatePreset }) 
           <InlineAlert title={`“${file.name}” can’t be edited`}>
             {info.problem === "encrypted"
               ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then choose that copy."
-              : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again."}
+              : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again. If it’s very large, this device may not have enough memory to open it."}
           </InlineAlert>
         )}
 

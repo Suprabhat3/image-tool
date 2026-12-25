@@ -90,7 +90,7 @@ export default function PdfPageNumbersTool() {
       setDownloaded(false);
     } catch (err) {
       console.error(err);
-      const msg = "Page numbers couldn’t be added. The PDF may be damaged. Try opening and saving it again, then retry.";
+      const msg = "Page numbers couldn’t be added. The PDF may be damaged, or too large for this device’s memory. Close other tabs and retry, or open the PDF and save a new copy.";
       setError(msg);
       toast(msg);
     } finally {
@@ -193,7 +193,7 @@ export default function PdfPageNumbersTool() {
             <InlineAlert title={`“${file.name}” can’t be numbered`}>
               {info.problem === "encrypted"
                 ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then choose that copy."
-                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again."}
+                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again. If it’s very large, this device may not have enough memory to open it."}
             </InlineAlert>
           )}
         </div>

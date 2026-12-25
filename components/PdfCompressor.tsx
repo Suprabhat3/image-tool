@@ -15,7 +15,7 @@ import { toast } from "@/components/Toaster";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { takeHandoff } from "@/lib/handoff";
 import type { PdfCompressPreset } from "@/lib/presets";
-import { compressPdf, countCompressibleImages, inspectPdf, type PdfInspection } from "@/utils/pdfProcessor";
+import { compressPdf, scanForCompression, type CompressionScan } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
 import { formatBytes, percentSaved } from "@/utils/files";
 
@@ -34,16 +34,10 @@ function parseTargetBytes(label?: string): number | null {
   return Number(m[1]) * (m[2].toLowerCase() === "mb" ? 1024 * 1024 : 1024);
 }
 
-interface Scan {
-  info: PdfInspection;
-  /** JPEG photos/scans that can be shrunk, out of all images. null if the scan failed. */
-  images: { jpeg: number; images: number } | null;
-}
-
 export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }) {
   const initialQuality = Math.min(90, Math.max(10, preset?.quality ?? LEVELS.balanced));
   const [file, setFile] = useState<File | null>(null);
-  const [scan, setScan] = useState<Scan | null>(null);
+  const [scan, setScan] = useState<CompressionScan | null>(null);
   const [quality, setQuality] = useState(initialQuality);
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -69,19 +63,9 @@ export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }
     setScan(null);
     setResult(null);
     setError(null);
-    const info = await inspectPdf(f);
-    if (info.problem) {
-      setScan({ info, images: null });
-      toast(`“${f.name}” can’t be opened.`);
-      return;
-    }
-    let images: Scan["images"] = null;
-    try {
-      images = await countCompressibleImages(f);
-    } catch {
-      images = null;
-    }
-    setScan({ info, images });
+    const next = await scanForCompression(f);
+    setScan(next);
+    if (next.info.problem) toast(`“${f.name}” can’t be opened.`);
   }, []);
 
   useEffect(() => {
@@ -100,7 +84,7 @@ export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }
       setDownloaded(false);
     } catch (err) {
       console.error(err);
-      const msg = "This PDF couldn’t be compressed. It may be damaged. Try opening and saving it again, then retry.";
+      const msg = "This PDF couldn’t be compressed. It may be damaged, or too large for this device’s memory. Close other tabs and retry, or open the PDF and save a new copy.";
       setError(msg);
       toast(msg);
     } finally {
@@ -269,7 +253,7 @@ export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }
             <InlineAlert title={`“${file.name}” can’t be compressed`}>
               {info.problem === "encrypted"
                 ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then choose that copy."
-                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again."}
+                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again. If it’s very large, this device may not have enough memory to open it."}
             </InlineAlert>
           )}
         </div>

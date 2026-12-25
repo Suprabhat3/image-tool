@@ -18,6 +18,8 @@ import { downloadFile } from "@/utils/download";
 import { formatBytes } from "@/utils/files";
 
 const HREF = "/pdf-merge";
+/** Every file is in memory at once while merging, so warn on the total, not per file. */
+const LARGE_TOTAL_BYTES = 80 * 1024 * 1024;
 
 interface Entry {
   id: string;
@@ -86,6 +88,7 @@ export default function PdfMerger() {
   const broken = entries.filter((e) => e.problem);
   const checking = entries.some((e) => e.pages === null);
   const totalPages = entries.reduce((n, e) => n + (e.pages ?? 0), 0);
+  const totalBytes = entries.reduce((n, e) => n + e.file.size, 0);
   const canMerge = entries.length >= 2 && !broken.length && !checking && !merging;
 
   const reorder = (from: number, to: number) => {
@@ -112,7 +115,7 @@ export default function PdfMerger() {
       setDownloaded(false);
     } catch (err) {
       console.error(err);
-      const msg = "These PDFs couldn’t be merged. One of them may be damaged. Try removing files one at a time to find it.";
+      const msg = "These PDFs couldn’t be merged. One may be damaged, or together they may be too large for this device’s memory. Close other tabs, or try merging fewer files at a time.";
       setError(msg);
       toast(msg);
     } finally {
@@ -176,7 +179,7 @@ export default function PdfMerger() {
           title="Drop the PDFs you want to merge"
           hint="Add two or more. You can put them in order next."
           buttonLabel="Choose PDFs"
-          largeFileMB={80}
+          largeFileMB={Infinity}
         />
       </Folder>
     );
@@ -231,14 +234,19 @@ export default function PdfMerger() {
             <InlineAlert key={e.id} title={`“${e.file.name}” can’t be merged`}>
               {e.problem === "encrypted"
                 ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then add that copy."
-                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again."}
+                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again. If it’s very large, this device may not have enough memory to open it."}
             </InlineAlert>
           ))}
 
-          <FileDrop accept={["pdf"]} multiple compact onFiles={addFiles} title="Add more PDFs" buttonLabel="Add PDFs" largeFileMB={80} />
+          <FileDrop accept={["pdf"]} multiple compact onFiles={addFiles} title="Add more PDFs" buttonLabel="Add PDFs" largeFileMB={Infinity} />
         </div>
 
         <div className="flex flex-col gap-3 lg:border-l lg:border-rule lg:pl-8">
+          {totalBytes > LARGE_TOTAL_BYTES && (
+            <InlineAlert tone="info" title={`These files total ${formatBytes(totalBytes)}`}>
+              Merging this much can be slow, or fail if this device runs low on memory.
+            </InlineAlert>
+          )}
           {error && <InlineAlert>{error}</InlineAlert>}
           <Button size="lg" onClick={merge} disabled={!canMerge} aria-describedby="merge-status" className="w-full">
             {merging ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Layers aria-hidden className="size-5" />}

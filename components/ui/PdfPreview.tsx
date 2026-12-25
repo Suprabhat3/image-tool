@@ -34,20 +34,18 @@ export default function PdfPreview({
       setState("idle");
       return;
     }
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading state for async pdf.js render
+    const controller = new AbortController();
+    const { signal } = controller;
     setState("loading");
     const asFile = file instanceof File ? file : new File([file], "preview.pdf", { type: "application/pdf" });
-    renderPdfThumbnails(asFile, maxPages, 220)
+    renderPdfThumbnails(asFile, maxPages, 220, { signal })
       .then((t) => {
-        if (cancelled) return;
+        if (signal.aborted) return;
         setThumbs(t);
         setState("ready");
       })
-      .catch(() => !cancelled && setState("error"));
-    return () => {
-      cancelled = true;
-    };
+      .catch(() => !signal.aborted && setState("error"));
+    return () => controller.abort();
   }, [file, maxPages]);
 
   return (

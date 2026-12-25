@@ -98,7 +98,7 @@ export default function FileDrop({
       const large = ready.filter((f) => f.size > largeFileMB * 1024 * 1024);
       if (large.length) {
         toast(
-          `${large.length === 1 ? `“${large[0].name}” is` : `${large.length} files are`} over ${largeFileMB} MB. It will work, but may take a little longer on this device.`,
+          `${large.length === 1 ? `“${large[0].name}” is` : `${large.length} files are`} over ${largeFileMB} MB. Large files can be slow, or fail if this device runs low on memory.`,
           "info",
         );
       }

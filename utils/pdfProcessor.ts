@@ -451,24 +451,49 @@ export interface PdfInspection {
   problem?: 'encrypted' | 'unreadable';
 }
 
+function problemFrom(error: unknown): 'encrypted' | 'unreadable' {
+  const message = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+  return /encrypt/i.test(message) ? 'encrypted' : 'unreadable';
+}
+
 /** Page count plus a plain reason when the PDF can't be opened. Never throws. */
 export async function inspectPdf(file: File): Promise<PdfInspection> {
   try {
     const pdf = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
     return { pages: pdf.getPageCount() };
   } catch (error) {
-    const message = error instanceof Error ? `${error.name} ${error.message}` : String(error);
-    return { pages: 0, problem: /encrypt/i.test(message) ? 'encrypted' : 'unreadable' };
+    return { pages: 0, problem: problemFrom(error) };
   }
 }
 
+export interface CompressionScan {
+  info: PdfInspection;
+  /** Images compressPdf can shrink (JPEG photos and scans), out of all images. null if they couldn't be counted. */
+  images: { jpeg: number; images: number } | null;
+}
+
 /**
- * How many embedded images compressPdf can actually shrink (JPEG photos and
- * scans), out of all images in the file. Lets the UI say up front when a PDF
- * has nothing to compress.
+ * Everything the compressor needs to know up front, from a single parse:
+ * page count, why the file can't be used, and how many images can shrink.
+ * Never throws.
  */
-export async function countCompressibleImages(file: File): Promise<{ jpeg: number; images: number }> {
-  const pdfDoc = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+export async function scanForCompression(file: File): Promise<CompressionScan> {
+  let pdfDoc: PDFDocument;
+  let info: PdfInspection;
+  try {
+    pdfDoc = await PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+    info = { pages: pdfDoc.getPageCount() };
+  } catch (error) {
+    return { info: { pages: 0, problem: problemFrom(error) }, images: null };
+  }
+  try {
+    return { info, images: countCompressibleImages(pdfDoc) };
+  } catch {
+    return { info, images: null };
+  }
+}
+
+function countCompressibleImages(pdfDoc: PDFDocument): { jpeg: number; images: number } {
   let jpeg = 0;
   let images = 0;
   for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
