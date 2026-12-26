@@ -25,6 +25,7 @@ import type {
   PdfCompressPreset,
   PdfSplitPreset,
   PdfRotatePreset,
+  SignPdfPreset,
 } from "@/lib/presets";
 
 export type IntentDrawer = "image" | "pdf";
@@ -38,6 +39,7 @@ export type IntentToolSpec =
   | { href: "/pdf-compress"; preset?: PdfCompressPreset }
   | { href: "/pdf-split"; preset?: PdfSplitPreset }
   | { href: "/pdf-rotate"; preset?: PdfRotatePreset }
+  | { href: "/sign-pdf"; preset?: SignPdfPreset }
   | {
       href:
         | "/pdf-merge"
@@ -1481,6 +1483,102 @@ const pdfIntents: Intent[] = [
     ],
     keywords: ["delete pages from pdf", "remove pages from pdf", "delete pdf pages online", "remove blank pages from pdf"],
     related: ["split-pdf-into-pages", "compress-pdf-to-1mb", "compress-scanned-pdf"],
+  },
+  {
+    slug: "add-signature-image-to-pdf",
+    drawer: "pdf",
+    label: "Add a signature photo to a PDF",
+    tool: { href: "/sign-pdf", preset: { start: "photo" } },
+    title: "Add a Signature Image to a PDF, Free",
+    description:
+      "Photograph your signature on paper, remove the background and place it on a PDF. Free, no sign-up, and never uploaded.",
+    h1: "Add a signature image to a PDF",
+    lede: "Use a photo or scan of your real signature. The paper is removed, so only the ink lands on the page.",
+    howTo: [
+      "Drop your PDF here, or choose it from your device.",
+      "Add a photo of your signature. Move the Ink to keep slider until the lines are clean.",
+      "Place it on the page, select Finish PDF, then download the signed copy.",
+    ],
+    sections: [
+      {
+        heading: "Taking a photo that works well",
+        body: ["The tool compares the ink with the paper around it, so light shadows drop out. A good photo still helps:"],
+        points: [
+          "Use a dark pen on plain white paper. Ruled lines may be picked up as ink.",
+          "Hold the phone straight above the paper, with even light.",
+          "Fill the frame with the signature, and keep other writing and the table edge out of the picture.",
+        ],
+      },
+      {
+        heading: "Already have a signature file?",
+        body: [
+          "A scan, a JPG or a transparent PNG works the same way. The ink is redrawn in one even black or blue, so a grey or yellowish scan doesn't leave a box around your signature.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "Will there be a white box around my signature?",
+        a: "No. The paper becomes transparent, so lines and text underneath stay visible.",
+      },
+      {
+        q: "Parts of my signature are missing. What can I do?",
+        a: "Move the Ink to keep slider up to bring back faint lines. If you then see smudges, take the photo again in better light or with a darker pen.",
+      },
+      {
+        q: "Is my signature uploaded?",
+        a: "No. The photo and the PDF are handled by your browser on this device, and neither is kept after you close the tab.",
+      },
+    ],
+    keywords: ["add signature image to pdf", "insert signature in pdf", "scanned signature to pdf", "signature photo background remove"],
+    related: ["add-initials-to-pdf", "compress-image-to-20kb", "jpg-to-pdf"],
+  },
+  {
+    slug: "add-initials-to-pdf",
+    drawer: "pdf",
+    label: "Initial every page of a PDF",
+    tool: { href: "/sign-pdf", preset: { start: "type" } },
+    title: "Add Initials to Every Page of a PDF",
+    description:
+      "Type or draw your initials once and put them on every page of a PDF. Free, no sign-up, and the document stays on your device.",
+    h1: "Add initials to every page of a PDF",
+    lede: "Place your initials once, then copy them to all pages. The document never leaves this device.",
+    howTo: [
+      "Drop your PDF here, or choose it from your device.",
+      "Type your initials, pick a handwriting style, and move them to the right spot.",
+      "Select Put on every page, then Finish PDF, and download.",
+    ],
+    sections: [
+      {
+        heading: "When every page needs initials",
+        body: [
+          "Rental agreements, employment contracts and loan papers often ask for initials at the foot of each page, to show that you have seen all of them, plus a full signature at the end.",
+          "You can do both in one go: put your initials on every page, then make a second signature with your full name and place it on the last page.",
+        ],
+      },
+      {
+        heading: "Adjusting single pages",
+        body: [
+          "Copies start in the same spot on each page. If they cover text somewhere, open that page and move or remove just that copy. The others stay where they are.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "Can I leave out some pages?",
+        a: "Yes. Put your initials on every page, then open the pages you want to skip and select Remove.",
+      },
+      {
+        q: "Can I use initials and a full signature together?",
+        a: "Yes. Select New signature to make another one. Both stay available until you close the tab.",
+      },
+      {
+        q: "Is my document uploaded?",
+        a: "No. Everything happens in your browser on this device.",
+      },
+    ],
+    keywords: ["add initials to pdf", "initial every page pdf", "initial pdf online", "put initials on all pages"],
+    related: ["add-signature-image-to-pdf", "split-pdf-into-pages", "compress-pdf-to-1mb"],
   },
 ];
 

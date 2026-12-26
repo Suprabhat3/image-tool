@@ -91,7 +91,7 @@ const HUBS: Record<
     crumb: "PDF Tools",
     h1: "Free PDF tools",
     lede:
-      "Merge, split, compress, rotate and number PDF pages, or convert Word, Excel, PowerPoint and images to PDF. Every PDF tool here works inside your browser, so contracts, bank statements and ID documents are never uploaded.",
+      "Sign, merge, split, compress, rotate and number PDF pages, or convert Word, Excel, PowerPoint and images to PDF. Every PDF tool here works inside your browser, so contracts, bank statements and ID documents are never uploaded.",
     tab: "PDF",
     tone: "pdf",
     backTabs: [
@@ -109,7 +109,8 @@ const HUBS: Record<
         {T("/pdf-split", "Split PDF")} pulls out just the pages you need. {T("/pdf-compress", "Compress PDF")} makes a
         file small enough for an email attachment or an upload portal. {T("/pdf-rotate", "Rotate & Reorder")} fixes
         sideways scans, moves pages and removes the ones you don’t want, and{" "}
-        {T("/pdf-page-numbers", "Page Numbers")} adds numbering to a finished document.
+        {T("/pdf-page-numbers", "Page Numbers")} adds numbering to a finished document. {T("/sign-pdf", "Sign PDF")} puts
+        your signature and the date on a page, without printing it.
       </>,
       <>
         To make a PDF from something else, use {T("/docs-to-pdf", "Word to PDF")}, {T("/excel-to-pdf", "Excel to PDF")},{" "}

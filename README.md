@@ -1,55 +1,83 @@
-# NothingUploaded: Power & Privacy, On-Device.
+# NothingUploaded
 
-NothingUploaded is a modern, blazingly fast Next.js application designed to compress, resize, and crop your images without ever communicating with a server. It runs entirely within your browser utilizing cutting-edge Web APIs, ensuring that your privacy is truly maintained and loading spinners are eliminated.
+Free image and PDF tools that run entirely in the browser. Files are processed on the visitor's own device and never uploaded. No account, no limits, no watermark.
 
-![NothingUploaded Preview](/public/image-logo.png)
+Live at [nothinguploaded.site](https://nothinguploaded.site).
 
-## Features
+![NothingUploaded preview](public/image-logo.png)
 
-- **100% Client-Side Engine**: Performs heavy image processing directly through your hardware's CPU/GPU. No backend servers, no queues.
-- **Zero-Trust Privacy**: Since processing is local to your browser, your files are never uploaded, intercepted, or saved to any cloud database.
-- **Flawless Formatting**: Read standard files (JPEG, PNG, GIF, WEBP) and convert natively into highly-optimized forms with a precise MB/KB target.
-- **Instantaneous Speeds**: Without network transit hold-ups, large high-res images edit and export instantly.
-- **Intelligent Cropping**: Easily slice or adjust the aspect ratio of photos using the built-in, fluid `react-easy-crop` canvas.
+## Tools
 
-## Tech Stack
+**Images**
 
-This project was built leveraging the following core technologies for a smooth, app-like experience:
+- **Image editor:** crop, resize and compress to a target size in KB
+- **Batch processing:** compress, resize or convert many images, downloaded as a ZIP
+- **Format converter:** JPG, PNG and WebP, including iPhone HEIC photos
+- **Compare slider:** two versions side by side
 
-- **Framework**: `Next.js 15` (App Router)
-- **Library**: `React 19`
-- **Styling**: `Tailwind CSS 4.0`
-- **Icons**: `lucide-react`
-- **Image Processing**: `react-easy-crop` and `browser-image-compression`
+**PDFs**
 
-## Getting Started
+- **Sign PDF:** draw, type or photograph a signature, and add dates or text
+- **Merge, split, rotate, reorder, compress and number pages**
+- **Convert to PDF:** Word, Excel, PowerPoint, HTML, Markdown and images
+- **Scan to PDF:** photograph paper pages with the camera
+- **PDF to Word:** extracts the text into a `.docx` file
 
-First, ensure you have a node environment with `npm`, `yarn`, or `pnpm` installed.
+Sign PDF adds a picture of a signature. It does not create certificate-based digital signatures.
 
-1. Clone or download the repository to your local machine.
-2. Install the necessary dependencies into your workspace.
+The site also works offline once a visitor saves it to their device.
+
+## Getting started
+
+You need Node.js 22.12 or newer and [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install
-```
-
-3. Fire up the development server!
-
-```bash
 pnpm dev
-# or
-npm run dev
 ```
 
-4. Open [http://localhost:3000](http://localhost:3000) with your browser to see the application live!
+Then open [http://localhost:3000](http://localhost:3000).
 
-## How It Works
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Development server |
+| `pnpm build` | Production build, then generates the offline service worker (`public/sw.js`) |
+| `pnpm start` | Serves the production build |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Unit tests: PDF operations, signature placement, tool and landing page registry |
+| `pnpm test:e2e` | Browser tests: signing and the converters, with real files |
+| `pnpm icons` | Regenerates the app icons |
 
-1. Head to the homepage, and simply **drag and drop** the uncompressed image you want to fix up.
-2. You'll enter the **Image Editor**. Re-frame your picture or restrict it to specific crop aspects (like 16:9 or 1:1).
-3. Drag the range sliders to command a specific max output size and quality target.
-4. Click **Apply & Save** to initiate the local client conversion. A preview screen validates your success, showing precisely how much space you have recovered. Click **Download**, and you'll drop the finalized image straight into your folder!
+The browser tests run against the production build, so run `pnpm build` first. They use the Chrome installed on your computer; set `PW_CHANNEL=msedge` to use Edge.
 
----
+## Tech stack
 
-_Built securely and efficiently, precisely for your everyday image tweaking._
+- Next.js 16 (App Router), React 19, TypeScript and Tailwind CSS 4
+- `pdf-lib`, `pdfjs-dist` and `jspdf` for PDFs
+- `@docx-editor.dev/core`, `@aiden0z/pptx-renderer`, `xlsx` and `docx` for Office files
+- `browser-image-compression`, `react-easy-crop` and `heic2any` for images
+- Vitest and Playwright for tests
+
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `app/` | Routes: one page per tool, plus landing pages through `app/[intent]` |
+| `components/tools/` | The tool screens (a few older ones sit directly in `components/`) |
+| `components/ui/` | Shared interface pieces |
+| `lib/tools-config.ts` | The tool registry: titles, descriptions, FAQs and SEO text |
+| `lib/intents.ts` | Search landing pages that open a tool with settings already applied |
+| `utils/` | The file processing itself |
+| `worker/`, `scripts/` | Offline service worker and the script that builds it |
+| `tests/` | Unit tests, browser tests and generated sample files |
+
+### Adding a tool
+
+1. Add it to `lib/tools-config.ts`. Navigation, search, the hub pages and the sitemap read from there.
+2. Create `app/<tool>/page.tsx` and its component in `components/tools/`.
+3. Add its label to `CHOICE_LABEL` in `components/site/catalog.ts`. If it should be offered for files dropped on the homepage, add it to `toolsForKind` there too.
+4. To give it landing pages, add it to `components/IntentTool.tsx` and `lib/intents.ts`.
+
+`pnpm test` checks that each tool has a page and a label, and that related links work.
+
+Everything must run in the browser. Don't add a feature that sends a visitor's file to a server.

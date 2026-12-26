@@ -38,6 +38,7 @@ const DocsToPdfConverter = dynamic(() => import("@/components/DocsToPdfConverter
 const OfficeToPdfTool = dynamic(() => import("@/components/tools/OfficeToPdfTool"), { loading: ToolLoading });
 const HtmlMarkdownToPdfTool = dynamic(() => import("@/components/tools/HtmlMarkdownToPdfTool"), { loading: ToolLoading });
 const PdfPageNumbersTool = dynamic(() => import("@/components/tools/PdfPageNumbersTool"), { loading: ToolLoading });
+const SignPdfTool = dynamic(() => import("@/components/tools/SignPdfTool"), { loading: ToolLoading });
 
 export default function IntentTool({ tool }: { tool: IntentToolSpec }) {
   switch (tool.href) {
@@ -55,6 +56,8 @@ export default function IntentTool({ tool }: { tool: IntentToolSpec }) {
       return <PdfSplitTool preset={tool.preset} />;
     case "/pdf-rotate":
       return <PdfRotateTool preset={tool.preset} />;
+    case "/sign-pdf":
+      return <SignPdfTool preset={tool.preset} />;
     case "/pdf-merge":
       return <PdfMerger />;
     case "/scan-to-pdf":

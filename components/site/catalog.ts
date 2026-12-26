@@ -40,7 +40,7 @@ export const DRAWERS: Record<DrawerKey, DrawerInfo> = {
     key: "pdf",
     label: "PDF tools",
     href: "/pdf-tools",
-    blurb: "Merge, split, compress and convert to and from PDF.",
+    blurb: "Sign, merge, split, compress and convert to and from PDF.",
     tools: pdfTools,
   },
 };
@@ -93,6 +93,7 @@ const CHOICE_LABEL: Record<string, string> = {
   "/compare": "Compare two versions side by side",
   "/pdf-converter": "Turn into a PDF",
   "/scan-to-pdf": "Scan pages into a PDF",
+  "/sign-pdf": "Add your signature",
   "/pdf-merge": "Join into one PDF",
   "/pdf-split": "Take out some pages",
   "/pdf-rotate": "Rotate, reorder or delete pages",
@@ -133,7 +134,7 @@ export function toolsForKind(kind: FileKind, count: number): ToolCard[] {
     case "pdf":
       return count > 1
         ? pick(["/pdf-merge", "/pdf-compress"])
-        : pick(["/pdf-compress", "/pdf-split", "/pdf-rotate", "/pdf-page-numbers", "/pdf-to-word", "/pdf-merge"]);
+        : pick(["/pdf-compress", "/sign-pdf", "/pdf-split", "/pdf-rotate", "/pdf-page-numbers", "/pdf-to-word", "/pdf-merge"]);
     case "word":
       return pick(["/docs-to-pdf"]);
     case "excel":

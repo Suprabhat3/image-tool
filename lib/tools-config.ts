@@ -6,6 +6,7 @@ import {
   Scissors,
   RotateCw,
   Hash,
+  PenLine,
   FileOutput,
   Presentation,
   Sheet,
@@ -287,8 +288,39 @@ export const pdfToolCategories: ToolCategory[] = [
   {
     id: "edit",
     title: "Edit & Organize",
-    description: "Split, merge, rotate, and annotate your PDFs.",
+    description: "Sign, split, merge, rotate, and annotate your PDFs.",
     tools: [
+      {
+        href: "/sign-pdf",
+        title: "Sign PDF",
+        description: "Add your signature, a date or text.",
+        icon: PenLine,
+        color: "text-blue-600",
+        bg: "bg-blue-100",
+        category: "pdf",
+        badge: "Sign Documents",
+        seoTitle: "Sign PDF Online — Free, No Upload",
+        seoDescription:
+          "Add your signature to a PDF free in your browser. Draw, type or photograph it, then add the date. The document never leaves your device.",
+        keywords: ["sign pdf", "add signature to pdf", "sign pdf online free", "e-sign pdf", "sign pdf without uploading"],
+        longDescription:
+          "Put your signature on a contract, form or letter without printing it or handing it to a website. Draw it, type it or photograph it on paper, place it on any page, and add a date or a line of text. Both the document and your signature stay on this device.",
+        howTo: [
+          "Drop a PDF, then draw, type or photograph your signature.",
+          "Move it into place and set its size. Add the date or other text if you need it.",
+          "Select Finish PDF, check the preview, then download the signed copy.",
+        ],
+        faqs: [
+          { q: "Is my signature uploaded or saved?", a: "No. Your signature and your PDF stay in this browser tab's memory and are gone when you close it. Nothing is sent to a server." },
+          { q: "Is this a digital signature with a certificate?", a: "No. It adds a picture of your signature to the page, like signing a printed copy and scanning it. It doesn't add a certificate that proves who signed or that the file hasn't changed since. If you were asked for a certificate-based or qualified signature, you need a service that issues one." },
+          { q: "Will it be accepted?", a: "That depends on your country, the type of document and who receives it. Many everyday forms and agreements accept a picture of a signature, but some don't. If it matters, ask the recipient first." },
+          { q: "Can I put my initials on every page?", a: "Yes. Place them once, then select Put on every page. You can still adjust each page on its own." },
+          { q: "Can I sign a password-protected PDF?", a: "Not while it's locked. Open the file, save a copy without the password (printing to PDF works), and sign that copy instead." },
+          PRIVACY_FAQ,
+          FREE_FAQ,
+        ],
+        related: ["/pdf-merge", "/scan-to-pdf", "/pdf-compress"],
+      },
       {
         href: "/pdf-merge",
         title: "Merge PDFs",
@@ -651,10 +683,10 @@ export const categoryPages: CategoryPageInfo[] = [
     label: "PDF Tools",
     seoTitle: "Free PDF Tools — Merge, Split, Compress & Convert Online",
     seoDescription:
-      "Free online PDF tools: merge, split, rotate, compress, add page numbers, and convert Word, Excel, PPT, HTML, images and more to PDF — no uploads.",
-    keywords: ["pdf tools online", "free pdf editor", "merge pdf", "compress pdf", "convert to pdf", "pdf tools no upload"],
+      "Free online PDF tools: sign, merge, split, rotate, compress, number pages, and convert Word, Excel, PPT, HTML, images and more to PDF — no uploads.",
+    keywords: ["pdf tools online", "free pdf editor", "sign pdf", "merge pdf", "compress pdf", "convert to pdf", "pdf tools no upload"],
     intro:
-      "Convert documents, spreadsheets, presentations, and images to PDF, or edit existing PDFs — merge, split, rotate, compress, and number pages. Everything is processed locally in your browser, which makes these tools safe for contracts and confidential paperwork.",
+      "Convert documents, spreadsheets, presentations, and images to PDF, or edit existing PDFs — sign, merge, split, rotate, compress, and number pages. Everything is processed locally in your browser, which makes these tools safe for contracts and confidential paperwork.",
     faqs: [
       { q: "Are these PDF tools really private?", a: "Yes — unlike most online PDF sites, files are processed by JavaScript in your browser and are never uploaded to any server." },
       { q: "Can I convert Office documents to PDF?", a: "Yes — Word (.docx), Excel (.xlsx), and PowerPoint (.pptx) converters are included, plus HTML, Markdown, and image-to-PDF tools." },

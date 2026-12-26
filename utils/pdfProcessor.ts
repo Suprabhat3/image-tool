@@ -451,7 +451,7 @@ export interface PdfInspection {
   problem?: 'encrypted' | 'unreadable';
 }
 
-function problemFrom(error: unknown): 'encrypted' | 'unreadable' {
+export function problemFrom(error: unknown): 'encrypted' | 'unreadable' {
   const message = error instanceof Error ? `${error.name} ${error.message}` : String(error);
   return /encrypt/i.test(message) ? 'encrypted' : 'unreadable';
 }

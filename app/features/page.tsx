@@ -56,6 +56,11 @@ const IMAGE_FEATURES = [
 
 const PDF_FEATURES = [
   {
+    href: "/sign-pdf",
+    title: "Sign PDFs",
+    text: "Draw, type or photograph your signature, place it on any page, and add a date or text.",
+  },
+  {
     href: "/docs-to-pdf",
     title: "Office files to PDF",
     text: "Word, Excel and PowerPoint files to PDF, plus HTML, Markdown and images.",

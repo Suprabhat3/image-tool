@@ -54,6 +54,11 @@ export interface PdfRotatePreset {
   degrees?: 90 | 180 | 270;
 }
 
+export interface SignPdfPreset {
+  /** How the signature is made when the tool opens. */
+  start?: "draw" | "type" | "photo";
+}
+
 export type ToolPreset =
   | ImageEditorPreset
   | FormatConverterPreset
@@ -61,4 +66,5 @@ export type ToolPreset =
   | ImageToPdfPreset
   | PdfCompressPreset
   | PdfSplitPreset
-  | PdfRotatePreset;
+  | PdfRotatePreset
+  | SignPdfPreset;
