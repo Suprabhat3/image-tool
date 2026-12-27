@@ -59,6 +59,11 @@ export interface SignPdfPreset {
   start?: "draw" | "type" | "photo";
 }
 
+export interface PdfToImagesPreset {
+  type?: "image/jpeg" | "image/png";
+  dpi?: "96" | "150" | "300";
+}
+
 export type ToolPreset =
   | ImageEditorPreset
   | FormatConverterPreset
@@ -67,4 +72,5 @@ export type ToolPreset =
   | PdfCompressPreset
   | PdfSplitPreset
   | PdfRotatePreset
-  | SignPdfPreset;
+  | SignPdfPreset
+  | PdfToImagesPreset;

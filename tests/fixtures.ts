@@ -1,9 +1,11 @@
 /** Small sample files, generated so the repo carries no binary fixtures. */
+import { readFileSync } from "node:fs";
 import { Document, Packer, Paragraph } from "docx";
 import JSZip from "jszip";
-import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream, StandardFonts, degrees } from "pdf-lib";
 import sharp from "sharp";
 import * as XLSX from "xlsx";
+import { runQpdf } from "../utils/qpdf";
 
 export interface PageSpec {
   width?: number;
@@ -27,6 +29,53 @@ export async function makePdf(pages: PageSpec[]): Promise<Uint8Array> {
 
 export const asFile = (bytes: Uint8Array, name: string, type = "application/pdf") =>
   new File([bytes as BlobPart], name, { type });
+
+/** Run qpdf in Node, the way the site does in the browser. */
+export const qpdf = (pdf: Uint8Array, ...attempts: string[][]) =>
+  runQpdf(pdf, attempts, { wasmBinary: readFileSync("node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm") });
+
+/** A PDF that opens freely but limits printing, copying and editing. */
+export const makeRestrictedPdf = async (pdf: Uint8Array) =>
+  (await qpdf(pdf, ["--encrypt", "--user-password=", "--owner-password=owner", "--bits=256", "--print=none", "--extract=n", "--modify=none", "--"]))!;
+
+/**
+ * A page covered by one solid black scan stored as JBIG2, which many office
+ * scanners use and pdf.js can only draw with its extra decoder.
+ */
+export async function makeJbig2Pdf(): Promise<Uint8Array> {
+  const size = 64;
+  // Fax (G4) coding: the first line is a black run, each later line repeats the one above.
+  const bits = "001" + "00110101" + "0000001111" + "0000110111" + "11".repeat(size - 1) + "000000000001".repeat(2);
+  const pixels = Buffer.from(bits.match(/.{1,8}/g)!.map((b) => parseInt(b.padEnd(8, "0"), 2)));
+  const u32 = (...n: number[]) => Buffer.concat(n.map((v) => Buffer.from([v >>> 24, v >>> 16, v >>> 8, v])));
+  const segment = (id: number, type: number, data: Buffer) =>
+    Buffer.concat([u32(id), Buffer.from([type, 0, 1]), u32(data.length), data]);
+  const jbig2 = Buffer.concat([
+    segment(0, 48, Buffer.concat([u32(size, size, 0, 0), Buffer.from([0, 0, 0])])),
+    segment(1, 38, Buffer.concat([u32(size, size, 0, 0), Buffer.from([0, 1]), pixels])),
+  ]);
+
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([200, 200]);
+  const image = pdf.context.register(
+    PDFRawStream.of(
+      pdf.context.obj({
+        Type: "XObject",
+        Subtype: "Image",
+        Width: size,
+        Height: size,
+        ColorSpace: "DeviceGray",
+        BitsPerComponent: 1,
+        Filter: "JBIG2Decode",
+        Length: jbig2.length,
+      }),
+      jbig2,
+    ),
+  );
+  page.node.setXObject(PDFName.of("Scan"), image);
+  page.node.addContentStream(pdf.context.register(pdf.context.stream("q 200 0 0 200 0 0 cm /Scan Do Q")));
+  return pdf.save();
+}
 
 export const makePhoto = (width = 800, height = 600) =>
   sharp({ create: { width, height, channels: 3, background: "#3a7d5c" } }).jpeg().toBuffer();

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Layers, Loader2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
+import PdfProblem from "@/components/ui/PdfProblem";
 import FileLedger, { type LedgerItem } from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
@@ -231,11 +232,7 @@ export default function PdfMerger() {
           <FileLedger items={items} numbered onReorder={reorder} onRemove={remove} caption="PDFs to merge, in order" />
 
           {broken.map((e) => (
-            <InlineAlert key={e.id} title={`“${e.file.name}” can’t be merged`}>
-              {e.problem === "encrypted"
-                ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then add that copy."
-                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again. If it’s very large, this device may not have enough memory to open it."}
-            </InlineAlert>
+            <PdfProblem key={e.id} file={e.file} problem={e.problem} cant="can’t be merged" from="/pdf-merge" newTab />
           ))}
 
           <FileDrop accept={["pdf"]} multiple compact onFiles={addFiles} title="Add more PDFs" buttonLabel="Add PDFs" largeFileMB={Infinity} />

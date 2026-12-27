@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Download, Loader2, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
+import PdfProblem from "@/components/ui/PdfProblem";
 import FileLedger from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
@@ -81,7 +82,7 @@ export default function PdfRotateTool({ preset }: { preset?: PdfRotatePreset }) 
       setError(null);
       const inspection = await inspectPdf(f);
       setInfo(inspection);
-      if (inspection.problem) {
+      if (inspection.problem === "unreadable") {
         toast(`“${f.name}” can’t be opened.`);
         return;
       }
@@ -246,11 +247,7 @@ export default function PdfRotateTool({ preset }: { preset?: PdfRotatePreset }) 
         </div>
 
         {info?.problem && (
-          <InlineAlert title={`“${file.name}” can’t be edited`}>
-            {info.problem === "encrypted"
-              ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then choose that copy."
-              : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again. If it’s very large, this device may not have enough memory to open it."}
-          </InlineAlert>
+          <PdfProblem file={file} problem={info.problem} cant="can’t be edited" from={HREF} />
         )}
 
         {info && !info.problem && pages.length > 0 && (

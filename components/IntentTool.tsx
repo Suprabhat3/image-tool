@@ -40,6 +40,10 @@ const HtmlMarkdownToPdfTool = dynamic(() => import("@/components/tools/HtmlMarkd
 const PdfPageNumbersTool = dynamic(() => import("@/components/tools/PdfPageNumbersTool"), { loading: ToolLoading });
 const SignPdfTool = dynamic(() => import("@/components/tools/SignPdfTool"), { loading: ToolLoading });
 
+const PdfToImagesTool = dynamic(() => import("@/components/tools/PdfToImagesTool"), { loading: ToolLoading });
+const ProtectPdfTool = dynamic(() => import("@/components/tools/ProtectPdfTool"), { loading: ToolLoading });
+const UnlockPdfTool = dynamic(() => import("@/components/tools/UnlockPdfTool"), { loading: ToolLoading });
+
 export default function IntentTool({ tool }: { tool: IntentToolSpec }) {
   switch (tool.href) {
     case "/image-editor":
@@ -58,6 +62,12 @@ export default function IntentTool({ tool }: { tool: IntentToolSpec }) {
       return <PdfRotateTool preset={tool.preset} />;
     case "/sign-pdf":
       return <SignPdfTool preset={tool.preset} />;
+    case "/pdf-to-jpg":
+      return <PdfToImagesTool preset={tool.preset} />;
+    case "/protect-pdf":
+      return <ProtectPdfTool />;
+    case "/unlock-pdf":
+      return <UnlockPdfTool />;
     case "/pdf-merge":
       return <PdfMerger />;
     case "/scan-to-pdf":

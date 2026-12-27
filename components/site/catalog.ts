@@ -17,6 +17,7 @@ const GROUP_TAB: Record<string, string> = {
   "image:convert": "Convert",
   "pdf:convert": "To PDF",
   "pdf:edit": "Organize",
+  "pdf:protect": "Protect",
   "pdf:optimize": "Optimize",
 };
 
@@ -40,7 +41,7 @@ export const DRAWERS: Record<DrawerKey, DrawerInfo> = {
     key: "pdf",
     label: "PDF tools",
     href: "/pdf-tools",
-    blurb: "Sign, merge, split, compress and convert to and from PDF.",
+    blurb: "Sign, merge, split, compress, lock and convert to and from PDF.",
     tools: pdfTools,
   },
 };
@@ -99,6 +100,9 @@ const CHOICE_LABEL: Record<string, string> = {
   "/pdf-rotate": "Rotate, reorder or delete pages",
   "/pdf-page-numbers": "Add page numbers",
   "/pdf-compress": "Make the file smaller",
+  "/pdf-to-jpg": "Turn pages into JPG or PNG images",
+  "/protect-pdf": "Add a password",
+  "/unlock-pdf": "Remove the password",
   "/pdf-to-word": "Turn into an editable Word file",
   "/docs-to-pdf": "Turn into a PDF",
   "/excel-to-pdf": "Turn into a PDF",
@@ -134,7 +138,7 @@ export function toolsForKind(kind: FileKind, count: number): ToolCard[] {
     case "pdf":
       return count > 1
         ? pick(["/pdf-merge", "/pdf-compress"])
-        : pick(["/pdf-compress", "/sign-pdf", "/pdf-split", "/pdf-rotate", "/pdf-page-numbers", "/pdf-to-word", "/pdf-merge"]);
+        : pick(["/pdf-compress", "/sign-pdf", "/pdf-split", "/pdf-rotate", "/pdf-to-jpg", "/pdf-page-numbers", "/protect-pdf", "/unlock-pdf", "/pdf-to-word", "/pdf-merge"]);
     case "word":
       return pick(["/docs-to-pdf"]);
     case "excel":

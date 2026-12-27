@@ -21,9 +21,11 @@ Live at [nothinguploaded.site](https://nothinguploaded.site).
 - **Merge, split, rotate, reorder, compress and number pages**
 - **Convert to PDF:** Word, Excel, PowerPoint, HTML, Markdown and images
 - **Scan to PDF:** photograph paper pages with the camera
+- **PDF to JPG or PNG:** all pages or some, at 96, 150 or 300 DPI
+- **Protect and unlock:** add a password (256-bit AES), or remove one you know
 - **PDF to Word:** extracts the text into a `.docx` file
 
-Sign PDF adds a picture of a signature. It does not create certificate-based digital signatures.
+Sign PDF adds a picture of a signature. It does not create certificate-based digital signatures. Unlock PDF does not guess or crack passwords.
 
 The site also works offline once a visitor saves it to their device.
 
@@ -44,8 +46,8 @@ Then open [http://localhost:3000](http://localhost:3000).
 | `pnpm build` | Production build, then generates the offline service worker (`public/sw.js`) |
 | `pnpm start` | Serves the production build |
 | `pnpm lint` | ESLint |
-| `pnpm test` | Unit tests: PDF operations, signature placement, tool and landing page registry |
-| `pnpm test:e2e` | Browser tests: signing and the converters, with real files |
+| `pnpm test` | Unit tests: PDF operations, passwords, signature placement, tool and landing page registry |
+| `pnpm test:e2e` | Browser tests: signing, passwords, PDF to images, offline use and the converters, with real files |
 | `pnpm icons` | Regenerates the app icons |
 
 The browser tests run against the production build, so run `pnpm build` first. They use the Chrome installed on your computer; set `PW_CHANNEL=msedge` to use Edge.
@@ -53,7 +55,7 @@ The browser tests run against the production build, so run `pnpm build` first. T
 ## Tech stack
 
 - Next.js 16 (App Router), React 19, TypeScript and Tailwind CSS 4
-- `pdf-lib`, `pdfjs-dist` and `jspdf` for PDFs
+- `pdf-lib`, `pdfjs-dist` and `jspdf` for PDFs, and [qpdf](https://github.com/qpdf/qpdf) (WebAssembly) for passwords
 - `@docx-editor.dev/core`, `@aiden0z/pptx-renderer`, `xlsx` and `docx` for Office files
 - `browser-image-compression`, `react-easy-crop` and `heic2any` for images
 - Vitest and Playwright for tests
@@ -79,5 +81,7 @@ The browser tests run against the production build, so run `pnpm build` first. T
 4. To give it landing pages, add it to `components/IntentTool.tsx` and `lib/intents.ts`.
 
 `pnpm test` checks that each tool has a page and a label, and that related links work.
+
+Open PDFs with `openPdfDocument` from `utils/pdfThumbnails.ts`, not pdf.js directly. It points pdf.js at the image decoders and character maps in `public/pdfjs`, which `pnpm dev` and `pnpm build` copy from the installed package. Without them, some scans come out blank.
 
 Everything must run in the browser. Don't add a feature that sends a visitor's file to a server.

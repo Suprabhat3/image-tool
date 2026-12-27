@@ -34,8 +34,8 @@ const times = (m: Matrix, n: Matrix): Matrix => [
   m[1] * n[4] + m[3] * n[5] + m[5],
 ];
 
-export async function readPdf(bytes: Uint8Array): Promise<ReadPage[]> {
-  const task = getDocument({ data: new Uint8Array(bytes), verbosity: 0 });
+export async function readPdf(bytes: Uint8Array, password?: string): Promise<ReadPage[]> {
+  const task = getDocument({ data: new Uint8Array(bytes), password, verbosity: 0 });
   const pdf = await task.promise;
   const out: ReadPage[] = [];
   for (let n = 1; n <= pdf.numPages; n++) {

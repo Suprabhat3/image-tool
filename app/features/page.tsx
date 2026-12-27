@@ -96,6 +96,21 @@ const PDF_FEATURES = [
     text: "Add page numbers and choose their position, style and starting page.",
   },
   {
+    href: "/protect-pdf",
+    title: "Add a password",
+    text: "Encrypt a PDF so it only opens with a password you choose. The password never leaves your device.",
+  },
+  {
+    href: "/unlock-pdf",
+    title: "Remove a password",
+    text: "Save a copy that opens freely, if you know the password. It doesn’t guess or crack passwords.",
+  },
+  {
+    href: "/pdf-to-jpg",
+    title: "PDF pages to images",
+    text: "Save all pages, or only some, as JPG or PNG in a size for email, screens or printing.",
+  },
+  {
     href: "/pdf-to-word",
     title: "PDF back to Word",
     text: "Turn the text of a PDF into an editable .docx file. Scanned pages without a text layer can’t be converted.",

@@ -1,22 +1,12 @@
 import { Document, Packer, Paragraph, TextRun, PageBreak } from 'docx';
-
-let pdfjsLib: typeof import('pdfjs-dist') | null = null;
-
-async function getPdfJs() {
-  if (!pdfjsLib) {
-    pdfjsLib = await import('pdfjs-dist');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString(); // bundled locally: no third-party fetch
-  }
-  return pdfjsLib;
-}
+import { openPdfDocument } from './pdfThumbnails';
 
 export async function convertPdfToWord(
   file: File,
   onProgress?: (done: number, total: number) => void
 ): Promise<File> {
-  const { getDocument } = await getPdfJs();
   const arrayBuffer = await file.arrayBuffer();
-  const task = getDocument({ data: arrayBuffer });
+  const task = await openPdfDocument(arrayBuffer);
 
   const children: (Paragraph)[] = [];
 

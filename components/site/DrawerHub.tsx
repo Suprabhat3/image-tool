@@ -91,7 +91,7 @@ const HUBS: Record<
     crumb: "PDF Tools",
     h1: "Free PDF tools",
     lede:
-      "Sign, merge, split, compress, rotate and number PDF pages, or convert Word, Excel, PowerPoint and images to PDF. Every PDF tool here works inside your browser, so contracts, bank statements and ID documents are never uploaded.",
+      "Sign, merge, split, compress, rotate and number PDF pages, add or remove a password, save pages as images, or convert Word, Excel, PowerPoint and images to PDF. Every PDF tool here works inside your browser, so contracts, bank statements and ID documents are never uploaded.",
     tab: "PDF",
     tone: "pdf",
     backTabs: [
@@ -110,14 +110,16 @@ const HUBS: Record<
         file small enough for an email attachment or an upload portal. {T("/pdf-rotate", "Rotate & Reorder")} fixes
         sideways scans, moves pages and removes the ones you don’t want, and{" "}
         {T("/pdf-page-numbers", "Page Numbers")} adds numbering to a finished document. {T("/sign-pdf", "Sign PDF")} puts
-        your signature and the date on a page, without printing it.
+        your signature and the date on a page, without printing it. {T("/protect-pdf", "Protect PDF")} adds a password before
+        you send something private, and {T("/unlock-pdf", "Unlock PDF")} removes one you know.
       </>,
       <>
         To make a PDF from something else, use {T("/docs-to-pdf", "Word to PDF")}, {T("/excel-to-pdf", "Excel to PDF")},{" "}
         {T("/ppt-to-pdf", "PowerPoint to PDF")}, {T("/html-to-pdf", "HTML to PDF")} or{" "}
         {T("/markdown-to-pdf", "Markdown to PDF")}. {T("/pdf-converter", "Images to PDF")} combines photos into one
         document and {T("/scan-to-pdf", "Scan to PDF")} turns paper pages into a PDF with your camera. To go the other
-        way, {T("/pdf-to-word", "PDF to Word")} turns the text of a PDF into an editable .docx file.
+        way, {T("/pdf-to-word", "PDF to Word")} turns the text of a PDF into an editable .docx file, and{" "}
+        {T("/pdf-to-jpg", "PDF to JPG")} saves its pages as pictures.
       </>,
       <>
         All of these PDF tools are free, with no account, no watermark and no daily limit. Because the work happens on

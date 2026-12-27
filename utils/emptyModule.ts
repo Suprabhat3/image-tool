@@ -1,3 +1,3 @@
-/** Stands in for Node's file system in the browser. The Word engine mentions it, but only uses it on servers. */
+/** Stands in for Node's own modules in the browser. Some libraries mention them, but only use them on servers. */
 const emptyModule = {};
 export default emptyModule;

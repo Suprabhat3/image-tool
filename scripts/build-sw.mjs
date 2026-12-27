@@ -6,7 +6,7 @@
  * everything a visitor needs to use every tool without a connection:
  *   - every prerendered page (its HTML and its RSC payload, for client-side navigation),
  *   - every file in .next/static (JS, CSS, fonts, the pdf.js worker, WebAssembly),
- *   - the Office fonts and app icons in public/, and the metadata routes (manifest, icons).
+ *   - the Office fonts, pdf.js helper files and app icons in public/, and the metadata routes (manifest, icons).
  * It then writes that list and the build ID at the top of worker/service-worker.js.
  *
  * Hashed /_next/static files never change, so they carry no revision. Every other
@@ -28,6 +28,7 @@ const outPath = join(publicDir, "sw.js");
 /** Files from public/ that the app needs offline. Everything else there is left out. */
 const PUBLIC_INCLUDE = [
   /^fonts\/.+\.woff2$/,
+  /^pdfjs\/.+\.(wasm|bcmap|pfb|ttf)$/,
   /^android-chrome-\d+x\d+\.png$/,
   /^maskable-\d+x\d+\.png$/,
   /^apple-touch-icon\.png$/,
@@ -86,7 +87,7 @@ for (const file of walk(join(distDir, "static"))) {
   addAsset(url, file, readFileSync(file), null);
 }
 
-// 2. Selected public files (Office fonts, icons), revisioned by content.
+// 2. Selected public files (Office fonts, pdf.js helpers, icons), revisioned by content.
 for (const file of walk(publicDir)) {
   const rel = toPosix(relative(publicDir, file));
   if (!PUBLIC_INCLUDE.some((re) => re.test(rel))) continue;

@@ -13,9 +13,13 @@
  */
 
 let pending: { href: string; files: File[] } | null = null;
+/** Where the last files handed to a tool came from, so it can offer the way back. */
+let origin: { href: string; from: string } | null = null;
 
-export function handOff(files: File[], href: string) {
+/** `from` is the tool the files came from, if they should go back there afterwards. */
+export function handOff(files: File[], href: string, from?: string) {
   pending = { href, files };
+  origin = from ? { href, from } : null;
 }
 
 /** Returns and clears files waiting for this tool, or [] if none. */
@@ -24,6 +28,11 @@ export function takeHandoff(href: string): File[] {
   const { files } = pending;
   pending = null;
   return files;
+}
+
+/** The tool that sent files to this one and expects them back, if any. */
+export function handoffOrigin(href: string): string | null {
+  return origin?.href === href ? origin.from : null;
 }
 
 export function hasHandoff(href: string): boolean {

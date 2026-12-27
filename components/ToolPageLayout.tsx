@@ -69,6 +69,7 @@ const TOOL_INTENT_LINKS: Record<string, { tool?: string; slugs?: string[]; limit
   "/pdf-split": { tool: "/pdf-split" },
   "/pdf-rotate": { tool: "/pdf-rotate" },
   "/sign-pdf": { tool: "/sign-pdf" },
+  "/pdf-to-jpg": { tool: "/pdf-to-jpg" },
   "/batch-process": { slugs: ["jpg-to-webp", "compress-image-to-200kb", "resize-image"] },
   "/scan-to-pdf": { slugs: ["heic-to-pdf", "jpg-to-pdf", "compress-scanned-pdf"] },
   "/pdf-merge": { slugs: ["compress-pdf-to-1mb", "delete-pages-from-pdf", "split-pdf-into-pages"] },

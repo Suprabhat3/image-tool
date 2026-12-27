@@ -26,6 +26,7 @@ import type {
   PdfSplitPreset,
   PdfRotatePreset,
   SignPdfPreset,
+  PdfToImagesPreset,
 } from "@/lib/presets";
 
 export type IntentDrawer = "image" | "pdf";
@@ -40,11 +41,14 @@ export type IntentToolSpec =
   | { href: "/pdf-split"; preset?: PdfSplitPreset }
   | { href: "/pdf-rotate"; preset?: PdfRotatePreset }
   | { href: "/sign-pdf"; preset?: SignPdfPreset }
+  | { href: "/pdf-to-jpg"; preset?: PdfToImagesPreset }
   | {
       href:
         | "/pdf-merge"
         | "/scan-to-pdf"
         | "/pdf-to-word"
+        | "/protect-pdf"
+        | "/unlock-pdf"
         | "/docs-to-pdf"
         | "/excel-to-pdf"
         | "/ppt-to-pdf"
@@ -1579,6 +1583,105 @@ const pdfIntents: Intent[] = [
     ],
     keywords: ["add initials to pdf", "initial every page pdf", "initial pdf online", "put initials on all pages"],
     related: ["add-signature-image-to-pdf", "split-pdf-into-pages", "compress-pdf-to-1mb"],
+  },
+  {
+    slug: "pdf-to-png",
+    drawer: "pdf",
+    label: "PDF to PNG",
+    tool: { href: "/pdf-to-jpg", preset: { type: "image/png" } },
+    title: "PDF to PNG Converter, Free & Private",
+    description:
+      "Convert PDF pages to sharp PNG images. Pick the pages and size, then download one file or a ZIP. Free, and never uploaded.",
+    h1: "Convert PDF to PNG",
+    lede: "PNG is already selected. Every page becomes a sharp image, made on this device.",
+    howTo: [
+      "Drop your PDF here, or choose it from your device.",
+      "PNG is already selected. Choose a size, and pick pages if you don't need them all.",
+      "Select Convert to PNG, then download the images, together as a ZIP or one by one.",
+    ],
+    sections: [
+      {
+        heading: "When PNG is the better choice",
+        body: ["PNG keeps every pixel exactly as it was drawn, which shows most around thin lines and letters:"],
+        points: [
+          "Charts, diagrams, plans and maps, where JPG leaves faint marks beside the lines.",
+          "Pages of small text that people will zoom in on.",
+          "Images you will edit again, because PNG doesn't lose quality each time it's saved.",
+        ],
+      },
+      {
+        heading: "When to use JPG instead",
+        body: [
+          "Pages that are mostly photos, and scans, become very large as PNG with little visible gain. Switch the format to JPG for those, or when a form only accepts JPG.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "Will the background be transparent?",
+        a: "No. PDF pages are drawn on white, like paper, so the PNG has a white background.",
+      },
+      {
+        q: "Why are the PNG files so big?",
+        a: "PNG doesn't throw anything away to save space. Choose a smaller size, or switch to JPG if the page is mostly photos.",
+      },
+      {
+        q: "Is my PDF uploaded?",
+        a: "No. The pages are drawn by your browser on this device.",
+      },
+    ],
+    keywords: ["pdf to png", "convert pdf to png", "pdf to png high resolution", "save pdf page as png"],
+    related: ["pdf-to-jpg-300-dpi", "png-to-jpg", "split-pdf-into-pages"],
+  },
+  {
+    slug: "pdf-to-jpg-300-dpi",
+    drawer: "pdf",
+    label: "PDF to JPG at 300 DPI",
+    tool: { href: "/pdf-to-jpg", preset: { type: "image/jpeg", dpi: "300" } },
+    title: "PDF to JPG at 300 DPI, Free",
+    description:
+      "Convert PDF pages to high-resolution 300 DPI JPG images for printing. Free, no sign-up, and the PDF never leaves your device.",
+    h1: "Convert PDF to JPG at 300 DPI",
+    lede: "The large, print-ready size is already selected. Your PDF never leaves this device.",
+    howTo: [
+      "Drop your PDF here, or choose it from your device.",
+      "Large (300 DPI) is already selected. Pick pages if you don't need them all.",
+      "Select Convert to JPG, then download the images.",
+    ],
+    sections: [
+      {
+        heading: "How many pixels you get",
+        body: ["300 DPI means 300 pixels for every inch of the page. For common paper sizes that comes to:"],
+        points: [
+          "A4: about 2480 × 3508 pixels.",
+          "US Letter: 2550 × 3300 pixels.",
+          "A5: about 1748 × 2480 pixels.",
+        ],
+      },
+      {
+        heading: "The DPI value is saved in the file",
+        body: [
+          "Print shops and some application portals check the DPI written inside a JPG, not only its pixels. The images made here carry it, so programs that read it place the page at its real paper size.",
+          "Pages of A3 size or larger are saved with slightly fewer pixels, because many phones can't handle pictures that big. The tool tells you when it does this.",
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: "Will 300 DPI make a blurry scan sharper?",
+        a: "No. Text and drawings in a PDF come out sharp at any size, but a scan or photo only has the detail it was made with. Going higher makes the file bigger, not clearer.",
+      },
+      {
+        q: "The files are too big to upload. What can I do?",
+        a: "Choose Standard (150 DPI), lower the JPG quality a little, or shrink a finished image to an exact size limit with the image compressor.",
+      },
+      {
+        q: "Is my PDF uploaded?",
+        a: "No. The images are made by your browser on this device.",
+      },
+    ],
+    keywords: ["pdf to jpg 300 dpi", "pdf to jpg high quality", "high resolution pdf to jpg", "pdf to image for printing"],
+    related: ["pdf-to-png", "compress-image-to-1mb", "jpg-to-pdf"],
   },
 ];
 

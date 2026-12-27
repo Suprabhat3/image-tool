@@ -1,29 +1,26 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Download, Loader2, Scissors } from "lucide-react";
+import { Download, Loader2, Scissors } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import FileLedger from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
+import PdfProblem from "@/components/ui/PdfProblem";
+import { PageGrid, usePagePicker, usePageThumbs } from "@/components/tools/PageGrid";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { Advanced, Segmented, TextField } from "@/components/ui/Controls";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import { toast } from "@/components/Toaster";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
-import { usePlatform } from "@/hooks/usePlatform";
 import { takeHandoff } from "@/lib/handoff";
 import type { PdfSplitPreset } from "@/lib/presets";
-import { cn } from "@/lib/cn";
 import { extractPageGroups, extractPages, inspectPdf, splitPdf, type PdfInspection, type SplitRange } from "@/utils/pdfProcessor";
-import { renderPdfThumbnails } from "@/utils/pdfThumbnails";
 import { downloadFile, downloadFilesAsZip } from "@/utils/download";
 import { formatBytes } from "@/utils/files";
 
 const HREF = "/pdf-split";
-/** Thumbnails beyond this are shown as numbered tiles to spare low-end phones. */
-const MAX_THUMBS = 200;
 
 type Mode = "each" | "pick" | "ranges";
 
@@ -62,39 +59,13 @@ function parsePageRanges(input: string, pageCount: number): { ranges: SplitRange
 const describeRange = (r: SplitRange) => (r.start === r.end ? `page ${r.start}` : `pages ${r.start}–${r.end}`);
 
 /* ------------------------------------------------------------------ */
-/* Page thumbnails: the first dozen fast, then the rest                */
-/* ------------------------------------------------------------------ */
-
-function usePageThumbs(file: File | null, pages: number) {
-  const [state, setState] = useState<{ file: File | null; thumbs: string[]; done: boolean }>({
-    file: null,
-    thumbs: [],
-    done: false,
-  });
-  useEffect(() => {
-    if (!file || !pages) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    renderPdfThumbnails(file, Math.min(pages, MAX_THUMBS), 140, {
-      signal,
-      early: { count: 12, onReady: (thumbs) => setState({ file, thumbs, done: false }) },
-    })
-      .then((thumbs) => !signal.aborted && setState({ file, thumbs, done: true }))
-      .catch(() => !signal.aborted && setState({ file, thumbs: [], done: true }));
-    return () => controller.abort();
-  }, [file, pages]);
-  return state.file === file ? state : { file, thumbs: [], done: false };
-}
-
-/* ------------------------------------------------------------------ */
 
 export default function PdfSplitTool({ preset }: { preset?: PdfSplitPreset }) {
   const [file, setFile] = useState<File | null>(null);
   const [info, setInfo] = useState<PdfInspection | null>(null);
   const [mode, setMode] = useState<Mode>(preset?.mode ?? "pick");
   const [rangeInput, setRangeInput] = useState(preset?.ranges ?? "");
-  const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [anchor, setAnchor] = useState<number | null>(null);
+  const { picked, setPicked, togglePage } = usePagePicker();
   const [combine, setCombine] = useState(preset?.mode !== "ranges");
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,15 +83,14 @@ export default function PdfSplitTool({ preset }: { preset?: PdfSplitPreset }) {
     setFile(f);
     setInfo(null);
     setPicked(new Set());
-    setAnchor(null);
     setResults([]);
     setError(null);
     const inspection = await inspectPdf(f);
     setInfo(inspection);
-    if (inspection.problem) {
+    if (inspection.problem === "unreadable") {
       toast(`“${f.name}” can’t be opened.`);
     }
-  }, []);
+  }, [setPicked]);
 
   useEffect(() => {
     const handed = takeHandoff(HREF);
@@ -146,23 +116,6 @@ export default function PdfSplitTool({ preset }: { preset?: PdfSplitPreset }) {
     setMode(m);
     setCombine(m === "pick");
     setError(null);
-  };
-
-  const togglePage = (index: number, shift: boolean) => {
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (shift && anchor !== null) {
-        const [a, b] = anchor < index ? [anchor, index] : [index, anchor];
-        const select = !prev.has(index);
-        for (let i = a; i <= b; i++) {
-          if (select) next.add(i);
-          else next.delete(i);
-        }
-      } else if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
-    setAnchor(index);
   };
 
   /* What the button will make, in words. */
@@ -351,11 +304,7 @@ export default function PdfSplitTool({ preset }: { preset?: PdfSplitPreset }) {
         </div>
 
         {info?.problem && (
-          <InlineAlert title={`“${file.name}” can’t be split`}>
-            {info.problem === "encrypted"
-              ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then choose that copy."
-              : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again. If it’s very large, this device may not have enough memory to open it."}
-          </InlineAlert>
+          <PdfProblem file={file} problem={info.problem} cant="can’t be split" from={HREF} />
         )}
 
         {info && !info.problem && (
@@ -436,147 +385,5 @@ export default function PdfSplitTool({ preset }: { preset?: PdfSplitPreset }) {
         )}
       </div>
     </Folder>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Page grid                                                           */
-/* ------------------------------------------------------------------ */
-
-function PageGrid({
-  count,
-  thumbs,
-  thumbsDone,
-  mode,
-  picked,
-  rangeOf,
-  onToggle,
-  onSelectAll,
-  onClear,
-}: {
-  count: number;
-  thumbs: string[];
-  thumbsDone: boolean;
-  mode: Mode;
-  picked: Set<number>;
-  rangeOf: Map<number, number>;
-  onToggle: (index: number, shift: boolean) => void;
-  onSelectAll: () => void;
-  onClear: () => void;
-}) {
-  const pick = mode === "pick";
-  const { isTouch } = usePlatform();
-  return (
-    <section aria-labelledby="split-pages-heading">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="split-pages-heading" className="text-base font-extrabold text-ink [font-stretch:110%]">
-          {pick ? (
-            <>
-              Pages{" "}
-              <span className="font-type text-sm font-bold text-ink-3 tabular">
-                · {picked.size} of {count} picked
-              </span>
-            </>
-          ) : (
-            <>
-              Pages <span className="font-type text-sm font-bold text-ink-3 tabular">· {count}</span>
-            </>
-          )}
-        </h2>
-        {pick && (
-          <div className="flex gap-1">
-            <Button variant="quiet" size="sm" onClick={onSelectAll} disabled={picked.size === count}>
-              Pick all
-            </Button>
-            <Button variant="quiet" size="sm" onClick={onClear} disabled={picked.size === 0}>
-              Clear
-            </Button>
-          </div>
-        )}
-      </div>
-      {pick && (
-        <p className="mb-3 text-sm text-ink-3">
-          {isTouch ? "Tap pages to pick them." : "Click pages to pick them. Shift-click picks a run of pages."}
-        </p>
-      )}
-      {!thumbsDone && (
-        <p role="status" className="mb-3 flex items-center gap-2 text-sm text-ink-3">
-          <Loader2 aria-hidden className="size-4 animate-spin" /> Drawing pages…
-        </p>
-      )}
-      <ol
-        aria-label={pick ? "Pages: pick the ones to keep" : "Pages"}
-        className="grid max-h-[34rem] grid-cols-3 gap-3 overflow-y-auto rounded-md border border-rule bg-paper p-3 sm:grid-cols-5 lg:grid-cols-7"
-      >
-        {Array.from({ length: count }, (_, i) => {
-          const selected = pick ? picked.has(i) : mode === "ranges" ? rangeOf.has(i) : true;
-          const thumb = thumbs[i];
-          const face = (
-            <>
-              <span className="relative grid aspect-[3/4] w-full place-items-center overflow-hidden rounded-sm border border-rule bg-white">
-                {thumb ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={thumb} alt="" className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <span className="font-type text-lg font-bold text-ink-3 tabular">{i + 1}</span>
-                )}
-                {pick && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-sm border-2",
-                      selected ? "border-pdf bg-pdf text-white" : "border-rule-strong bg-white/90",
-                    )}
-                  >
-                    {selected && <Check className="size-4" strokeWidth={3} />}
-                  </span>
-                )}
-                {mode === "ranges" && rangeOf.has(i) && (
-                  <span className="absolute bottom-1 left-1 rounded-sm bg-pdf px-1.5 py-0.5 font-type text-xs font-bold text-white tabular">
-                    File {rangeOf.get(i)! + 1}
-                  </span>
-                )}
-              </span>
-              <span className={cn("font-type text-sm tabular", selected && pick ? "font-bold text-ink" : "text-ink-3")}>
-                {i + 1}
-              </span>
-            </>
-          );
-          return (
-            <li key={i}>
-              {pick ? (
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  aria-label={`Page ${i + 1}`}
-                  onClick={(e) => onToggle(i, e.shiftKey)}
-                  className={cn(
-                    "flex w-full flex-col items-center gap-1 rounded-md border-2 p-1.5 transition-colors",
-                    selected ? "border-pdf bg-pdf-tint" : "border-transparent hover:border-rule-strong",
-                  )}
-                >
-                  {face}
-                </button>
-              ) : (
-                <div
-                  className={cn(
-                    "flex flex-col items-center gap-1 rounded-md border-2 p-1.5",
-                    mode === "ranges" && selected ? "border-pdf bg-pdf-tint" : "border-transparent",
-                    mode === "ranges" && !selected && "opacity-60",
-                  )}
-                >
-                  {face}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {count > MAX_THUMBS && thumbsDone && (
-        <p className="mt-2 text-sm text-ink-3">
-          Pages after {MAX_THUMBS} show as numbers to keep this device responsive. They work the same.
-        </p>
-      )}
-    </section>
   );
 }

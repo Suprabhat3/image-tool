@@ -1,11 +1,28 @@
 let pdfjsLib: typeof import('pdfjs-dist') | null = null;
 
-export async function getPdfJs() {
+async function getPdfJs() {
   if (!pdfjsLib) {
     pdfjsLib = await import('pdfjs-dist');
     pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString(); // bundled locally: no third-party fetch
   }
   return pdfjsLib;
+}
+
+/**
+ * Open a PDF with pdf.js. Always use this rather than getDocument(): it tells
+ * pdf.js where its image decoders, fonts and character maps are, without which
+ * some scans come out blank. The caller destroys the returned task.
+ */
+export async function openPdfDocument(data: ArrayBuffer, password?: string) {
+  const { getDocument } = await getPdfJs();
+  const base = `${window.location.origin}/pdfjs`; // copied there by scripts/copy-pdfjs.mjs
+  return getDocument({
+    data,
+    password,
+    wasmUrl: `${base}/wasm/`,
+    cMapUrl: `${base}/cmaps/`,
+    standardFontDataUrl: `${base}/standard_fonts/`,
+  });
 }
 
 export interface ThumbnailOptions {
@@ -26,11 +43,10 @@ export async function renderPdfThumbnails(
   targetWidth: number = 120,
   { signal, early }: ThumbnailOptions = {}
 ): Promise<string[]> {
-  const { getDocument } = await getPdfJs();
   signal?.throwIfAborted();
   const data = await file.arrayBuffer();
   signal?.throwIfAborted();
-  const task = getDocument({ data });
+  const task = await openPdfDocument(data);
 
   try {
     const pdf = await task.promise;

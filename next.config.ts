@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
       // The Word engine can also run on a server and mentions these; browsers don't have them.
       fs: { browser: "./utils/emptyModule.ts" },
       "fs/promises": { browser: "./utils/emptyModule.ts" },
+      // The PDF password engine does too; in browsers it uses the built-in crypto instead.
+      crypto: { browser: "./utils/emptyModule.ts" },
+      path: { browser: "./utils/emptyModule.ts" },
     },
   },
   async rewrites() {

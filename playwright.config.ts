@@ -25,8 +25,8 @@ export default defineConfig({
   },
   projects: [
     { name: "desktop", use: { viewport: { width: 1280, height: 900 } } },
-    // Only the signing screen has touch-specific behaviour worth repeating here.
-    { name: "phone", testMatch: /sign-pdf/, use: { ...devices["Pixel 7"], channel: process.env.PW_CHANNEL ?? "chrome" } },
+    // The screens where touch or a small display matters most.
+    { name: "phone", testMatch: /sign-pdf|passwords/, use: { ...devices["Pixel 7"], channel: process.env.PW_CHANNEL ?? "chrome" } },
   ],
   webServer: {
     command: `pnpm exec next start -p ${PORT}`,

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, Hash, Loader2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
+import PdfProblem from "@/components/ui/PdfProblem";
 import FileLedger from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
@@ -65,7 +66,7 @@ export default function PdfPageNumbersTool() {
     setError(null);
     const inspection = await inspectPdf(f);
     setInfo(inspection);
-    if (inspection.problem) toast(`“${f.name}” can’t be opened.`);
+    if (inspection.problem === "unreadable") toast(`“${f.name}” can’t be opened.`);
   }, []);
 
   useEffect(() => {
@@ -190,11 +191,7 @@ export default function PdfPageNumbersTool() {
         <div className="space-y-6">
           {ledger}
           {info?.problem && (
-            <InlineAlert title={`“${file.name}” can’t be numbered`}>
-              {info.problem === "encrypted"
-                ? "It’s password-protected. Open it, save a copy without a password (Print to PDF works), then choose that copy."
-                : "It doesn’t open as a PDF. It may be damaged or only partly downloaded. Try downloading it again. If it’s very large, this device may not have enough memory to open it."}
-            </InlineAlert>
+            <PdfProblem file={file} problem={info.problem} cant="can’t be numbered" from={HREF} />
           )}
         </div>
       </Folder>
