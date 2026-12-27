@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Camera,
   Check,
-  Download,
   FileText,
   ImagePlus,
   Loader2,
@@ -17,14 +16,14 @@ import {
 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import { Folder } from "@/components/ui/Folder";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Controls";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
+import { downloadFile } from "@/utils/download";
 import PdfPreview from "@/components/ui/PdfPreview";
-import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { toast } from "@/components/Toaster";
-import { formatBytes } from "@/utils/files";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { usePaperSize } from "@/hooks/usePaperSize";
 import { takeHandoff } from "@/lib/handoff";
@@ -143,8 +142,6 @@ export default function ScanToPdfTool() {
     if (wasOpen.current && !cameraOpen) openButtonRef.current?.focus();
     wasOpen.current = cameraOpen;
   }, [cameraOpen]);
-
-  const resultUrl = useObjectUrl(result);
 
   const startCamera = async (facing: "environment" | "user" = facingMode) => {
     setIsStartingCamera(true);
@@ -373,16 +370,9 @@ export default function ScanToPdfTool() {
           title="Your scan is ready"
           summary={`${pagesLabel} on ${pageSize === "a4" ? "A4" : "Letter"} paper.`}
           primary={
-            resultUrl ? (
-              <ButtonLink href={resultUrl} download={result.name} size="lg">
-                <Download aria-hidden className="size-5" />
-                Download PDF · {formatBytes(result.size)}
-              </ButtonLink>
-            ) : (
-              <Button size="lg" disabled>
-                Preparing download…
-              </Button>
-            )
+            <Button size="lg" onClick={() => downloadFile(result)}>
+              <DownloadLabel size={result.size}>Download PDF</DownloadLabel>
+            </Button>
           }
           secondary={
             <>

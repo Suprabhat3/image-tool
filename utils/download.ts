@@ -1,29 +1,28 @@
 import JSZip from 'jszip';
 import { toast } from '@/components/Toaster';
+import { downloadName } from '@/utils/fileNames';
 
 export async function downloadFilesAsZip(files: File[], zipName: string): Promise<void> {
   const zip = new JSZip();
   files.forEach((file) => zip.file(file.name, file));
-  const blob = await zip.generateAsync({ type: 'blob' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = zipName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  save(await zip.generateAsync({ type: 'blob' }), zipName);
 }
 
 export function downloadFile(file: File): void {
-  const url = URL.createObjectURL(file);
+  save(file, file.name);
+}
+
+/** Every download goes through here, so every one gets a name of its own. */
+function save(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = file.name;
+  link.download = downloadName(name);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // Some phones read the file only after the click, so it must stay available for a while.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 // Some OS/browser combinations report an empty MIME type for PDFs picked via

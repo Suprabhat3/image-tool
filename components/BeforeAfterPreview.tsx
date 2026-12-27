@@ -1,17 +1,19 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import CompareSlider from "@/components/CompareSlider";
 import ResultCard from "@/components/ui/ResultCard";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
+import { downloadFile } from "@/utils/download";
+import { Button } from "@/components/ui/Button";
 import { ConfirmAction } from "@/components/ui/Feedback";
 import { formatBytes } from "@/utils/files";
 
 interface BeforeAfterPreviewProps {
   original: File;
   processed: File;
-  /** File name used for the download, e.g. "holiday-compressed.jpg". */
+  /** File name used for the download, e.g. "holiday_compressed.jpg". */
   downloadName?: string;
   /** Back to the Adjust step with every setting kept. */
   onAdjust?: () => void;
@@ -86,21 +88,15 @@ export default function BeforeAfterPreview({
       after={processed.size}
       summary={summary}
       primary={
-        processedUrl ? (
-          <ButtonLink
-            href={processedUrl}
-            download={downloadName ?? processed.name}
-            size="lg"
-            onClick={onDownloaded}
-          >
-            <Download aria-hidden className="size-5" />
-            Download {formatLabel(processed.type)} · {formatBytes(processed.size)}
-          </ButtonLink>
-        ) : (
-          <Button size="lg" disabled>
-            Preparing download…
-          </Button>
-        )
+        <Button
+          size="lg"
+          onClick={() => {
+            downloadFile(downloadName ? new File([processed], downloadName, { type: processed.type }) : processed);
+            onDownloaded?.();
+          }}
+        >
+          <DownloadLabel size={processed.size}>Download {formatLabel(processed.type)}</DownloadLabel>
+        </Button>
       }
       secondary={
         <>

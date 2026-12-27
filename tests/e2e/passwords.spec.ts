@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { makePdf, makeRestrictedPdf, qpdf } from "../fixtures";
 import { readPdf } from "../readPdf";
-import { PDF, choose, download } from "./helpers";
+import { PDF, choose, download, named } from "./helpers";
 
 const locked = async (password: string) =>
   (await qpdf(await makePdf([{}, {}]), ["--encrypt", `--user-password=${password}`, "--owner-password=owner", "--bits=256", "--"]))!;
@@ -32,7 +32,7 @@ test("protect a PDF, and nothing is sent", async ({ page }, info) => {
   await expect(page.getByTestId("revealed")).toHaveText("horse battery é");
   await page.screenshot({ path: info.outputPath("protected.png"), fullPage: true });
   const file = await download(page, /Download protected PDF/);
-  expect(file.name).toBe("payslip_protected.pdf");
+  expect(file.name).toMatch(named("payslip_protected", "pdf"));
   await expect(readPdf(file.bytes)).rejects.toThrow(/password/i);
   expect((await readPdf(file.bytes, "horse battery é"))[0].text).toBe("Page 1");
   expect(sent).toEqual([]);
@@ -58,7 +58,7 @@ test("a locked PDF goes from Split to Unlock and back", async ({ page }, info) =
   await expect(page.getByText("can’t be opened")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("unlocked.png"), fullPage: true });
   const file = await download(page, /Download unlocked PDF/);
-  expect(file.name).toBe("statement_unlocked.pdf");
+  expect(file.name).toMatch(named("statement_unlocked", "pdf"));
   expect(await readPdf(file.bytes)).toHaveLength(2);
 
   await page.getByRole("button", { name: "Continue to Split PDF" }).click();

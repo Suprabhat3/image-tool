@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Download, FileType, FolderOpen, Loader2 } from "lucide-react";
+import { FileType, FolderOpen, Loader2 } from "lucide-react";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { Advanced, Help, Segmented } from "@/components/ui/Controls";
@@ -18,7 +19,8 @@ import { convertHtmlStringToPdf, convertMarkdownToPdf } from "@/utils/officeToPd
 import { HTML_DOC_CSS, MARKDOWN_DOC_CSS, markdownToHtml, prepareHtmlDocument, stripActiveContent } from "@/utils/markdownStyles";
 import type { PageOrientation, PageSize, PDFOptions } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
-import { acceptAttribute, describeKinds, fileMatches, formatBytes } from "@/utils/files";
+import { outputName } from "@/utils/fileNames";
+import { acceptAttribute, describeKinds, fileMatches } from "@/utils/files";
 
 type Mode = "html" | "markdown";
 type MarginChoice = "narrow" | "normal" | "wide";
@@ -142,7 +144,7 @@ export default function HtmlMarkdownToPdfTool({ mode }: Props) {
     void loadFile([f]);
   };
 
-  const outputName = `${sourceName ? sourceName.replace(/\.[^/.]+$/, "") : "document"}.pdf`;
+  const pdfName = outputName(sourceName || "document", "converted", "pdf");
 
   const convert = async () => {
     if (!content.trim() || working) return;
@@ -151,8 +153,8 @@ export default function HtmlMarkdownToPdfTool({ mode }: Props) {
     try {
       const out =
         mode === "html"
-          ? await convertHtmlStringToPdf(content, options, outputName)
-          : await convertMarkdownToPdf(content, options, outputName);
+          ? await convertHtmlStringToPdf(content, options, pdfName)
+          : await convertMarkdownToPdf(content, options, pdfName);
       setResult(out);
       setDownloaded(false);
     } catch (err) {
@@ -189,9 +191,7 @@ export default function HtmlMarkdownToPdfTool({ mode }: Props) {
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download PDF
-            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+            <DownloadLabel size={result.size}>Download PDF</DownloadLabel>
           </Button>
         }
         secondary={
@@ -227,9 +227,9 @@ export default function HtmlMarkdownToPdfTool({ mode }: Props) {
       <div className="space-y-5">
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor={textareaId} className="text-sm font-bold text-ink">
+          <label htmlFor={textareaId} className="min-w-0 text-sm font-bold text-ink">
             {copy.label}
-            {sourceName && <span className="ml-2 font-type font-bold text-ink-3">· {sourceName}</span>}
+            {sourceName && <span className="ml-2 font-type font-bold text-ink-3 [overflow-wrap:anywhere]">· {sourceName}</span>}
           </label>
           <div className="flex flex-wrap items-center gap-2">
             {!hasContent && (
@@ -282,7 +282,7 @@ export default function HtmlMarkdownToPdfTool({ mode }: Props) {
           </button>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-2 lg:gap-6">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
           {/* Write */}
           <div
             id={writePanelId}

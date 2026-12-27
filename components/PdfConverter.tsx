@@ -1,18 +1,19 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, FileText, Loader2, Pencil } from "lucide-react";
+import { FileText, Loader2, Pencil } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import FileLedger, { type LedgerItem } from "@/components/ui/FileLedger";
 import { Folder } from "@/components/ui/Folder";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Advanced, NumberSlider, Segmented } from "@/components/ui/Controls";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
+import { downloadFile } from "@/utils/download";
+import { outputName } from "@/utils/fileNames";
 import PdfPreview from "@/components/ui/PdfPreview";
-import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { toast } from "@/components/Toaster";
-import { formatBytes } from "@/utils/files";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { usePaperSize } from "@/hooks/usePaperSize";
 import { takeHandoff } from "@/lib/handoff";
@@ -77,8 +78,6 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
     if (waiting.length) addImages(waiting);
   }, []);
 
-  const resultUrl = useObjectUrl(result);
-
   const move = (from: number, to: number) =>
     setPages((prev) => {
       const copy = [...prev];
@@ -92,7 +91,7 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
     setIsProcessing(true);
     setError(null);
     try {
-      const name = pages.length === 1 ? `${pages[0].file.name.replace(/\.[^/.]+$/, "") || "image"}.pdf` : "images.pdf";
+      const name = outputName(pages[0].file.name, "converted", "pdf");
       const pdf = await createImagesPdf(
         pages,
         { pageSize, orientation, margin, quality, perRow: layoutMode === "grid" ? imagesPerRow : 1 },
@@ -144,16 +143,9 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
           before={beforeTotal}
           after={result.size}
           primary={
-            resultUrl ? (
-              <ButtonLink href={resultUrl} download={result.name} size="lg">
-                <Download aria-hidden className="size-5" />
-                Download PDF · {formatBytes(result.size)}
-              </ButtonLink>
-            ) : (
-              <Button size="lg" disabled>
-                Preparing download…
-              </Button>
-            )
+            <Button size="lg" onClick={() => downloadFile(result)}>
+              <DownloadLabel size={result.size}>Download PDF</DownloadLabel>
+            </Button>
           }
           secondary={
             <>
@@ -245,7 +237,7 @@ const PdfConverter: React.FC<PdfConverterProps> = ({ onCancel, preset }) => {
             ]}
           />
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Segmented<PageSize>
               label="Page size"
               value={pageSize}

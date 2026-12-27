@@ -1,3 +1,4 @@
+import { outputName } from './fileNames';
 import { PDFDict, PDFDocument, PDFName, PDFNumber, degrees, type PDFImage, type PDFPage } from 'pdf-lib';
 import { problemFrom, type PdfInspection } from './pdfProcessor';
 
@@ -157,6 +158,6 @@ export async function signPdf(file: File, placements: Placement[]): Promise<File
   }
 
   const bytes = await pdf.save();
-  const name = file.name.replace(/\.[^/.]+$/, '') + '_signed.pdf';
+  const name = outputName(file.name, 'signed', 'pdf');
   return new File([bytes as BlobPart], name, { type: 'application/pdf' });
 }

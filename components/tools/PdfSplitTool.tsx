@@ -6,6 +6,7 @@ import FileDrop from "@/components/ui/FileDrop";
 import FileLedger from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import PdfProblem from "@/components/ui/PdfProblem";
 import { PageGrid, usePagePicker, usePageThumbs } from "@/components/tools/PageGrid";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +19,7 @@ import { takeHandoff } from "@/lib/handoff";
 import type { PdfSplitPreset } from "@/lib/presets";
 import { extractPageGroups, extractPages, inspectPdf, splitPdf, type PdfInspection, type SplitRange } from "@/utils/pdfProcessor";
 import { downloadFile, downloadFilesAsZip } from "@/utils/download";
-import { formatBytes } from "@/utils/files";
+import { outputName } from "@/utils/fileNames";
 
 const HREF = "/pdf-split";
 
@@ -200,16 +201,14 @@ export default function PdfSplitTool({ preset }: { preset?: PdfSplitPreset }) {
           <Button
             size="lg"
             onClick={async () => {
-              if (many) await downloadFilesAsZip(results, `${file.name.replace(/\.[^/.]+$/, "")}_split.zip`);
+              if (many) await downloadFilesAsZip(results, outputName(file.name, "split", "zip"));
               else downloadFile(results[0]);
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            {many ? "Download all (ZIP)" : "Download PDF"}
-            <span className="font-type text-sm font-bold text-white/80 tabular">
-              · {formatBytes(results.reduce((n, f) => n + f.size, 0))}
-            </span>
+            <DownloadLabel size={results.reduce((n, f) => n + f.size, 0)}>
+              {many ? "Download all (ZIP)" : "Download PDF"}
+            </DownloadLabel>
           </Button>
         }
         secondary={
@@ -235,7 +234,7 @@ export default function PdfSplitTool({ preset }: { preset?: PdfSplitPreset }) {
                 id: `${i}-${f.name}`,
                 name: f.name,
                 size: f.size,
-                status: (
+                action: (
                   <Button
                     variant="secondary"
                     size="sm"

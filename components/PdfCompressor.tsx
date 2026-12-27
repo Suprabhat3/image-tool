@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Loader2, Minimize2 } from "lucide-react";
+import { Loader2, Minimize2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import PdfProblem from "@/components/ui/PdfProblem";
 import FileLedger from "@/components/ui/FileLedger";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ActionPanel, Workspace } from "@/components/ui/Workspace";
@@ -181,9 +182,7 @@ export default function PdfCompressor({ preset }: { preset?: PdfCompressPreset }
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download PDF
-            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+            <DownloadLabel size={result.size}>Download PDF</DownloadLabel>
           </Button>
         }
         secondary={

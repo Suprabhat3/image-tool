@@ -2,13 +2,15 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Download, Loader2, Repeat } from "lucide-react";
+import { ArrowRight, Loader2, Repeat } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import { Folder } from "@/components/ui/Folder";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Controls";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
+import { downloadFile } from "@/utils/download";
 import CompareSlider from "@/components/CompareSlider";
 import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { toast } from "@/components/Toaster";
@@ -110,13 +112,13 @@ export default function FormatConverterTool({ preset }: { preset?: FormatConvert
 
       {file && !result && (
         <div className="space-y-6">
-          <div className="flex items-center gap-4 border-y border-rule py-3">
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-y border-rule py-3 sm:flex-nowrap">
             {thumb && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={thumb} alt="" className="size-14 shrink-0 rounded-sm border border-rule bg-paper object-cover" />
             )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-type text-sm font-bold text-ink" title={file.name}>
+            <div className="min-w-40 flex-1">
+              <p className="line-clamp-4 font-type text-sm font-bold text-ink [overflow-wrap:anywhere]" title={file.name}>
                 {file.name}
               </p>
               <p className="font-type text-sm text-ink-3 tabular">
@@ -179,16 +181,9 @@ export default function FormatConverterTool({ preset }: { preset?: FormatConvert
               : undefined
           }
           primary={
-            resultUrl ? (
-              <ButtonLink href={resultUrl} download={result.name} size="lg">
-                <Download aria-hidden className="size-5" />
-                Download {NAMES[result.type] ?? "image"} · {formatBytes(result.size)}
-              </ButtonLink>
-            ) : (
-              <Button size="lg" disabled>
-                Preparing download…
-              </Button>
-            )
+            <Button size="lg" onClick={() => downloadFile(result)}>
+              <DownloadLabel size={result.size}>Download {NAMES[result.type] ?? "image"}</DownloadLabel>
+            </Button>
           }
           secondary={
             <>

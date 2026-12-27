@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import JSZip from "jszip";
 import { makeDocx, makePdf, makePhoto, makePptx, makeXlsx } from "../fixtures";
 import { darkestShade, readPdf } from "../readPdf";
-import { PDF, choose, download } from "./helpers";
+import { PDF, choose, download, named } from "./helpers";
 
 const WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -53,7 +53,13 @@ test("/pdf-merge joins files", async ({ page }) => {
   const buffer = await makePdf([{}, {}]);
   await choose(page, { name: "a.pdf", mimeType: PDF, buffer }, { name: "b.pdf", mimeType: PDF, buffer });
   await page.getByRole("button", { name: "Merge PDFs" }).click();
-  expect(await readPdf((await download(page, /Download merged PDF/)).bytes)).toHaveLength(4);
+  const first = await download(page, /Download merged PDF/);
+  expect(await readPdf(first.bytes)).toHaveLength(4);
+  // Again: a new name, or the browser asks what to do about the existing file.
+  const second = await download(page, /Download merged PDF/);
+  expect(first.name).toMatch(named("a_merged", "pdf"));
+  expect(second.name).toMatch(named("a_merged", "pdf"));
+  expect(second.name).not.toBe(first.name);
 });
 
 test("/format-converter turns a JPG into a PNG", async ({ page }) => {

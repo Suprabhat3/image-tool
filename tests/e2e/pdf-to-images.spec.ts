@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import JSZip from "jszip";
 import sharp from "sharp";
 import { makeJbig2Pdf, makePdf, makeRestrictedPdf } from "../fixtures";
-import { PDF, choose, download } from "./helpers";
+import { PDF, choose, download, named } from "./helpers";
 
 test("every page as JPG, in a ZIP", async ({ page }, info) => {
   const sent: string[] = [];
@@ -17,7 +17,7 @@ test("every page as JPG, in a ZIP", async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath("result.png"), fullPage: true });
 
   const file = await download(page, /Download all/);
-  expect(file.name).toBe("a_images.zip");
+  expect(file.name).toMatch(named("a_images", "zip"));
   const zip = await JSZip.loadAsync(file.bytes);
   expect(Object.keys(zip.files)).toEqual(["a_page_1.jpg", "a_page_2.jpg", "a_page_3.jpg"]);
   const sizes = await Promise.all(
@@ -42,7 +42,7 @@ test("one picked page as PNG, from a PDF that limits copying", async ({ page }) 
   await page.getByRole("button", { name: "Page 2" }).click();
   await page.getByRole("button", { name: "Convert to PNG" }).click();
   const file = await download(page, /^Download PNG/);
-  expect(file.name).toBe("a_page_2.png");
+  expect(file.name).toMatch(named("a_page_2", "png"));
   expect(await sharp(file.bytes).metadata()).toMatchObject({ format: "png", width: 1240, density: 150 });
 });
 
@@ -51,7 +51,7 @@ test("300 DPI is ready on its page", async ({ page }) => {
   await choose(page, { name: "a.pdf", mimeType: PDF, buffer: await makePdf([{}]) });
   await page.getByRole("button", { name: "Convert to JPG" }).click();
   const file = await download(page, /^Download JPG/);
-  expect(file.name).toBe("a.jpg");
+  expect(file.name).toMatch(named("a_converted", "jpg"));
   expect(await sharp(file.bytes).metadata()).toMatchObject({ width: 2479, height: 3508, density: 300 });
 });
 

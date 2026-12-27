@@ -17,6 +17,7 @@ import { takeHandoff } from "@/lib/handoff";
 import { cn } from "@/lib/cn";
 import { toast } from "@/components/Toaster";
 import { formatBytes } from "@/utils/files";
+import { outputName } from "@/utils/fileNames";
 import type { ImageEditorPreset } from "@/lib/presets";
 
 type Step = "choose" | "adjust" | "done";
@@ -30,16 +31,16 @@ const STEPS: { key: Step; label: string }[] = [
 function StepIndicator({ step }: { step: Step }) {
   const current = STEPS.findIndex((s) => s.key === step);
   return (
-    <ol aria-label="Steps" className="mb-5 flex items-center gap-2 text-sm sm:gap-3">
+    <ol aria-label="Steps" className="mb-5 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[0.8125rem] sm:gap-x-3 sm:text-sm">
       {STEPS.map((s, i) => {
         const done = i < current;
         const now = i === current;
         return (
-          <li key={s.key} aria-current={now ? "step" : undefined} className="flex items-center gap-2 sm:gap-3">
-            {i > 0 && <span aria-hidden className={cn("h-px w-4 sm:w-8", done || now ? "bg-ink" : "bg-rule")} />}
+          <li key={s.key} aria-current={now ? "step" : undefined} className="flex items-center gap-1 sm:gap-3">
+            {i > 0 && <span aria-hidden className={cn("hidden h-px w-8 sm:block", done || now ? "bg-ink" : "bg-rule")} />}
             <span
               className={cn(
-                "grid size-6 shrink-0 place-items-center rounded-full border font-type text-xs font-bold tabular",
+                "grid size-5 shrink-0 sm:size-6 place-items-center rounded-full border font-type text-xs font-bold tabular",
                 now && "border-ink bg-ink text-white",
                 done && "border-image bg-image text-white",
                 !now && !done && "border-rule-strong text-ink-3",
@@ -67,12 +68,11 @@ function presetHint(preset?: ImageEditorPreset): string | undefined {
   return `Set to ${parts.join(", ")}. You can change this on the next step.`;
 }
 
-function outputName(original: File, processed: File, s: EditorSettings, src: ImageSource) {
-  const base = original.name.replace(/\.[^/.]+$/, "") || "image";
+function editedName(original: File, processed: File, s: EditorSettings, src: ImageSource) {
   const ext = processed.type === "image/png" ? "png" : processed.type === "image/webp" ? "webp" : "jpg";
   const d = deriveEditor(s, src);
   const tag = d.resizeActive ? `${s.width}x${s.height}` : d.cropActive ? "cropped" : "compressed";
-  return `${base}-${tag}.${ext}`;
+  return outputName(original.name, tag, ext);
 }
 
 export default function ImageEditorTool({ preset }: { preset?: ImageEditorPreset } = {}) {
@@ -180,7 +180,7 @@ export default function ImageEditorTool({ preset }: { preset?: ImageEditorPreset
           bare
           original={file}
           processed={result}
-          downloadName={outputName(file, result, settings, source)}
+          downloadName={editedName(file, result, settings, source)}
           onAdjust={() => setStep("adjust")}
           onStartOver={startOver}
           note={
@@ -189,7 +189,7 @@ export default function ImageEditorTool({ preset }: { preset?: ImageEditorPreset
                 tone="info"
                 title={`Still over ${formatBytes(settings.targetKB * 1024)}`}
               >
-                Quality is already as low as it goes at this pixel size. Use Adjust settings below to make the image
+                Quality is already as low as it goes at this pixel size. Use Adjust settings to make the image
                 smaller (try Half size), or save as JPG or WebP.
               </InlineAlert>
             ) : undefined

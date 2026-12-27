@@ -14,11 +14,11 @@ export function exportScale(size: { width: number; height: number }, dpi: number
   return Math.min(dpi / 72, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
 }
 
-/** "report_page_03.jpg", padded so the files sort in page order. A one-page PDF keeps its plain name. */
+/** "report_page_03.jpg", padded so the files sort in page order. A one-page PDF needs no number. */
 export function pageImageName(pdfName: string, page: number, pageCount: number, type: PageImageType): string {
   const base = pdfName.replace(/\.[^/.]+$/, '');
   const ext = type === 'image/png' ? 'png' : 'jpg';
-  if (pageCount === 1) return `${base}.${ext}`;
+  if (pageCount === 1) return `${base}_converted.${ext}`;
   return `${base}_page_${String(page + 1).padStart(String(pageCount).length, '0')}.${ext}`;
 }
 

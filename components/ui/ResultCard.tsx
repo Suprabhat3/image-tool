@@ -43,9 +43,16 @@ export default function ResultCard({
   /** Render without its own card chrome, for use inside a Folder (no nested cards). */
   bare?: boolean;
 }) {
+  const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const primaryRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    headingRef.current?.focus();
+    headingRef.current?.focus({ preventScroll: true });
+    // Bring the title and the download into view together.
+    const header = 80;
+    const top = headingRef.current?.getBoundingClientRect().top ?? 0;
+    const bottom = primaryRef.current?.getBoundingClientRect().bottom ?? 0;
+    if (top < header || bottom > window.innerHeight) sectionRef.current?.scrollIntoView();
   }, []);
 
   const hasSizes = before !== undefined && after !== undefined;
@@ -58,8 +65,9 @@ export default function ResultCard({
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby="result-heading"
-      className={cn("relative", !bare && "rounded-lg border border-rule bg-card p-5 shadow-paper sm:p-8", className)}
+      className={cn("relative scroll-mt-20", !bare && "rounded-lg border border-rule bg-card p-5 shadow-paper sm:p-8", className)}
     >
       {/* Phone: title full width, then sizes beside the stamp. Wider: stamp in the top-right corner. */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 sm:gap-x-6">
@@ -98,14 +106,17 @@ export default function ResultCard({
         />
       </div>
 
-      {children && <div className="mt-6">{children}</div>}
-
-      <div className="mt-6 flex flex-col gap-3 border-t border-rule pt-5 sm:flex-row sm:items-center">
-        <div className="*:w-full sm:*:w-auto">{primary}</div>
+      {/* Before the preview, which can be taller than a phone's screen. */}
+      <div className="mt-5 flex flex-col gap-3 sm:mt-6 sm:flex-row sm:items-center">
+        <div ref={primaryRef} className="*:w-full sm:*:w-auto">
+          {primary}
+        </div>
         {secondary && (
-          <div className="flex flex-wrap items-center gap-2 *:flex-1 sm:ml-auto sm:*:flex-none">{secondary}</div>
+          <div className="flex flex-wrap items-center gap-2 *:flex-auto sm:ml-auto sm:*:flex-none">{secondary}</div>
         )}
       </div>
+
+      {children && <div className="mt-6">{children}</div>}
     </section>
   );
 }

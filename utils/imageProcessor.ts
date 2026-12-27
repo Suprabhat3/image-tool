@@ -1,3 +1,4 @@
+import { outputName } from './fileNames';
 import imageCompression from 'browser-image-compression';
 
 export const compressImage = async (
@@ -172,7 +173,7 @@ export async function convertImageFormat(file: File, targetFormat: string): Prom
     });
 
     const ext = IMAGE_FORMATS.find((f) => f.value === targetFormat)?.ext || 'jpg';
-    const newName = file.name.replace(/\.[^/.]+$/, `.${ext}`);
+    const newName = outputName(file.name, 'converted', ext);
     return new File([blob], newName, { type: targetFormat });
   } finally {
     URL.revokeObjectURL(url);

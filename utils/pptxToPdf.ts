@@ -1,3 +1,4 @@
+import { outputName } from './fileNames';
 import type { PptxFiles, PresentationData, SlideHandle } from '@aiden0z/pptx-renderer';
 import { PDFDocument, PDFRef } from 'pdf-lib';
 import { isSymbolFont, prepareSlideFonts, type OfficeFonts } from './officeFonts';
@@ -55,7 +56,7 @@ export async function renderPptxToPdf(
       onProgress?.(i + 1, total);
     }
     const bytes = await pdf.save();
-    return new File([bytes as BlobPart], file.name.replace(/\.[^/.]+$/, '') + '.pdf', { type: 'application/pdf' });
+    return new File([bytes as BlobPart], outputName(file.name, 'converted', 'pdf'), { type: 'application/pdf' });
   } finally {
     pictures.dispose();
     fonts.dispose();

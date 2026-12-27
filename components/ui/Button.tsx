@@ -6,7 +6,7 @@ type Variant = "primary" | "secondary" | "quiet" | "danger" | "image" | "pdf";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "target inline-flex items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap select-none " +
+  "target inline-flex items-center justify-center gap-2 rounded-md text-center font-semibold select-none sm:whitespace-nowrap " +
   "transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out " +
   "active:translate-y-px disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45";
 
@@ -22,9 +22,9 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-9 px-3 text-sm",
-  md: "h-11 px-5 text-[0.95rem]",
-  lg: "h-14 px-7 text-lg",
+  sm: "min-h-9 px-3 py-1 text-sm pointer-coarse:min-h-11",
+  md: "min-h-11 px-4 py-2 text-[0.95rem] leading-snug sm:px-5",
+  lg: "min-h-14 px-4 py-2 text-lg leading-snug sm:px-7",
 };
 
 interface CommonProps {

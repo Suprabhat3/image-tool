@@ -53,9 +53,9 @@ function SlotView({
       {slot ? (
         <div className="flex items-center gap-3 border-y border-rule py-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={slot.url} alt="" className="size-14 shrink-0 rounded-sm border border-rule bg-paper object-cover" />
+          <img src={slot.url} alt="" className="size-11 shrink-0 sm:size-14 rounded-sm border border-rule bg-paper object-cover" />
           <div className="min-w-0 flex-1">
-            <p className="truncate font-type text-sm font-bold text-ink" title={slot.file.name}>
+            <p className="line-clamp-4 font-type text-sm font-bold text-ink [overflow-wrap:anywhere]" title={slot.file.name}>
               {slot.file.name}
             </p>
             <p className="font-type text-sm text-ink-3 tabular">
@@ -117,7 +117,7 @@ export default function CompareTool() {
 
   return (
     <Folder tab="Compare images" drawer="image">
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <SlotView
           label="Original"
           slot={original}

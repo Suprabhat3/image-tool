@@ -22,3 +22,6 @@ export async function download(page: Page, name: RegExp) {
 }
 
 export const PDF = "application/pdf";
+
+/** "a_merged_2026-12-27_143205.pdf": what was done, then the time of the download. */
+export const named = (base: string, ext: string) => new RegExp(`^${base}_\\d{4}-\\d{2}-\\d{2}_\\d{6}\\.${ext}$`);

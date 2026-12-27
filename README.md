@@ -46,8 +46,8 @@ Then open [http://localhost:3000](http://localhost:3000).
 | `pnpm build` | Production build, then generates the offline service worker (`public/sw.js`) |
 | `pnpm start` | Serves the production build |
 | `pnpm lint` | ESLint |
-| `pnpm test` | Unit tests: PDF operations, passwords, signature placement, tool and landing page registry |
-| `pnpm test:e2e` | Browser tests: signing, passwords, PDF to images, offline use and the converters, with real files |
+| `pnpm test` | Unit tests: PDF operations, passwords, download names, signature placement, tool and landing page registry |
+| `pnpm test:e2e` | Browser tests: signing, passwords, PDF to images, offline use, the converters, and every tool on a small phone, with real files |
 | `pnpm icons` | Regenerates the app icons |
 
 The browser tests run against the production build, so run `pnpm build` first. They use the Chrome installed on your computer; set `PW_CHANNEL=msedge` to use Edge.

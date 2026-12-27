@@ -2,13 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Download, Loader2, LockOpen } from "lucide-react";
+import { ArrowRight, Loader2, LockOpen } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import FileLedger from "@/components/ui/FileLedger";
 import PasswordField from "@/components/ui/PasswordField";
 import PdfPreview from "@/components/ui/PdfPreview";
 import PdfProblem from "@/components/ui/PdfProblem";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ActionPanel, Workspace } from "@/components/ui/Workspace";
@@ -20,7 +21,6 @@ import { getTool } from "@/lib/tools-config";
 import { inspectLock, unlockPdf, type LockInfo } from "@/utils/pdfPassword";
 import { inspectForSigning } from "@/utils/signPdf";
 import { downloadFile } from "@/utils/download";
-import { formatBytes } from "@/utils/files";
 
 const HREF = "/unlock-pdf";
 
@@ -124,9 +124,7 @@ export default function UnlockPdfTool() {
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download unlocked PDF
-            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.file.size)}</span>
+            <DownloadLabel size={result.file.size}>Download unlocked PDF</DownloadLabel>
           </Button>
         }
         secondary={
@@ -158,7 +156,7 @@ export default function UnlockPdfTool() {
               Unlocking changes the file, so that signature will show as invalid in the new copy. Keep the original.
             </InlineAlert>
           )}
-          <PdfPreview file={result.file} label={result.file.name} />
+          <PdfPreview file={result.file} label="Unlocked PDF" />
         </div>
       </ResultCard>
     );

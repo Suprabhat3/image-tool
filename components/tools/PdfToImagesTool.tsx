@@ -6,6 +6,7 @@ import FileDrop from "@/components/ui/FileDrop";
 import FileLedger from "@/components/ui/FileLedger";
 import PdfProblem from "@/components/ui/PdfProblem";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { PageGrid, usePagePicker, usePageThumbs } from "@/components/tools/PageGrid";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
@@ -19,7 +20,7 @@ import type { PdfToImagesPreset } from "@/lib/presets";
 import { inspectLock } from "@/utils/pdfPassword";
 import { pdfToImages, type PageImages, type PageImageType } from "@/utils/pdfToImages";
 import { downloadFile, downloadFilesAsZip } from "@/utils/download";
-import { formatBytes } from "@/utils/files";
+import { outputName } from "@/utils/fileNames";
 
 const HREF = "/pdf-to-jpg";
 
@@ -133,16 +134,14 @@ export default function PdfToImagesTool({ preset }: { preset?: PdfToImagesPreset
           <Button
             size="lg"
             onClick={async () => {
-              if (many) await downloadFilesAsZip(files, `${file.name.replace(/\.[^/.]+$/, "")}_images.zip`);
+              if (many) await downloadFilesAsZip(files, outputName(file.name, "images", "zip"));
               else downloadFile(files[0]);
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            {many ? "Download all (ZIP)" : `Download ${kind}`}
-            <span className="font-type text-sm font-bold text-white/80 tabular">
-              · {formatBytes(files.reduce((n, f) => n + f.size, 0))}
-            </span>
+            <DownloadLabel size={files.reduce((n, f) => n + f.size, 0)}>
+              {many ? "Download all (ZIP)" : `Download ${kind}`}
+            </DownloadLabel>
           </Button>
         }
         secondary={
@@ -175,7 +174,7 @@ export default function PdfToImagesTool({ preset }: { preset?: PdfToImagesPreset
                   name: f.name,
                   size: f.size,
                   thumb: thumbs[chosen[i]],
-                  status: (
+                  action: (
                     <Button variant="secondary" size="sm" aria-label={`Download ${f.name}`} onClick={() => downloadFile(f)}>
                       <Download aria-hidden className="size-4" />
                       Download
@@ -239,7 +238,7 @@ export default function PdfToImagesTool({ preset }: { preset?: PdfToImagesPreset
           <>
             <fieldset disabled={working} className="space-y-6 disabled:opacity-60">
               <legend className="sr-only">Image settings</legend>
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <Segmented<PageImageType>
                   label="Format"
                   value={type}

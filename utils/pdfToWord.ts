@@ -1,3 +1,4 @@
+import { outputName } from './fileNames';
 import { Document, Packer, Paragraph, TextRun, PageBreak } from 'docx';
 import { openPdfDocument } from './pdfThumbnails';
 
@@ -54,7 +55,7 @@ export async function convertPdfToWord(
   });
 
   const blob = await Packer.toBlob(doc);
-  const docxName = file.name.replace(/\.[^/.]+$/, '') + '.docx';
+  const docxName = outputName(file.name, 'converted', 'docx');
   return new File([blob], docxName, {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   });

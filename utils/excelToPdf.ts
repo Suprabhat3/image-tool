@@ -1,3 +1,4 @@
+import { outputName } from './fileNames';
 import { PDFDocument } from 'pdf-lib';
 import type { Icon } from './excelConditions';
 import { kid, SIDES, type CellBorder, type CellFont, type CellStyle, type Side, type StylePatch, type WorkbookStyles } from './excelStyles';
@@ -91,7 +92,7 @@ export async function renderExcelToPdf(
       await delay(0);
     }
     const bytes = await pdf.save();
-    return new File([bytes as BlobPart], file.name.replace(/\.[^/.]+$/, '') + '.pdf', { type: 'application/pdf' });
+    return new File([bytes as BlobPart], outputName(file.name, 'converted', 'pdf'), { type: 'application/pdf' });
   } finally {
     sheets.forEach((view) => view.dispose());
     host.remove();

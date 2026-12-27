@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Layers, Loader2 } from "lucide-react";
+import { Layers, Loader2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import PdfProblem from "@/components/ui/PdfProblem";
 import FileLedger, { type LedgerItem } from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
@@ -144,11 +145,7 @@ export default function PdfMerger() {
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download merged PDF
-            <span className="font-type text-sm font-bold text-white/80 tabular">
-              · {result.pages} {result.pages === 1 ? "page" : "pages"} · {formatBytes(result.file.size)}
-            </span>
+            <DownloadLabel size={result.file.size}>Download merged PDF</DownloadLabel>
           </Button>
         }
         secondary={
@@ -223,7 +220,7 @@ export default function PdfMerger() {
         </span>
       }
     >
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">
         <div className="min-w-0 space-y-4">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-lg font-extrabold text-ink [font-stretch:110%]">Merge order</h2>

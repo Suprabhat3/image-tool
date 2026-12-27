@@ -1,3 +1,4 @@
+import { outputName } from './fileNames';
 import { openPdfDocument } from './pdfThumbnails';
 
 /** PDF passwords longer than this (in UTF-8 bytes) are cut off, so they are refused instead. */
@@ -75,7 +76,7 @@ async function qpdf(file: File, attempts: string[][]): Promise<Uint8Array | null
 }
 
 const renamed = (file: File, bytes: Uint8Array, suffix: string) =>
-  new File([bytes as BlobPart], `${file.name.replace(/\.[^/.]+$/, '')}_${suffix}.pdf`, { type: 'application/pdf' });
+  new File([bytes as BlobPart], outputName(file.name, suffix, 'pdf'), { type: 'application/pdf' });
 
 /** A copy that only opens with the password. Checked before it is returned. */
 export async function protectPdf(file: File, password: string): Promise<File> {

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3217;
+const PORT = Number(process.env.PW_PORT ?? 3217);
 
 /**
  * Browser tests against the production build (run `pnpm build` first).
@@ -24,9 +24,9 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1280, height: 900 } } },
+    { name: "desktop", testIgnore: /mobile-layout/, use: { viewport: { width: 1280, height: 900 } } },
     // The screens where touch or a small display matters most.
-    { name: "phone", testMatch: /sign-pdf|passwords/, use: { ...devices["Pixel 7"], channel: process.env.PW_CHANNEL ?? "chrome" } },
+    { name: "phone", testMatch: /sign-pdf|passwords|mobile-layout/, use: { ...devices["Pixel 7"], channel: process.env.PW_CHANNEL ?? "chrome" } },
   ],
   webServer: {
     command: `pnpm exec next start -p ${PORT}`,

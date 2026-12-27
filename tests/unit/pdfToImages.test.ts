@@ -14,7 +14,7 @@ describe("page images", () => {
 
   it("names files so they sort in page order", () => {
     expect(pageImageName("My.report.pdf", 2, 120, "image/jpeg")).toBe("My.report_page_003.jpg");
-    expect(pageImageName("one.pdf", 0, 1, "image/png")).toBe("one.png");
+    expect(pageImageName("one.pdf", 0, 1, "image/png")).toBe("one_converted.png");
   });
 
   it.each(["jpeg", "png"] as const)("writes the DPI into a %s without changing its pixels", async (format) => {

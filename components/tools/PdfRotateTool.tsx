@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, Loader2, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, RotateCcw, RotateCw, Trash2, Undo2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import PdfProblem from "@/components/ui/PdfProblem";
 import FileLedger from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
@@ -18,7 +19,6 @@ import { cn } from "@/lib/cn";
 import { arrangePdfPages, inspectPdf, type PdfInspection } from "@/utils/pdfProcessor";
 import { renderPdfThumbnails } from "@/utils/pdfThumbnails";
 import { downloadFile } from "@/utils/download";
-import { formatBytes } from "@/utils/files";
 
 const HREF = "/pdf-rotate";
 const MAX_THUMBS = 200;
@@ -179,9 +179,7 @@ export default function PdfRotateTool({ preset }: { preset?: PdfRotatePreset }) 
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download PDF
-            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+            <DownloadLabel size={result.size}>Download PDF</DownloadLabel>
           </Button>
         }
         secondary={

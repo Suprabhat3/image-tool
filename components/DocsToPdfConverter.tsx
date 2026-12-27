@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Download, FileType, Loader2 } from "lucide-react";
+import { FileType, Loader2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import FileLedger from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ActionPanel, Workspace } from "@/components/ui/Workspace";
@@ -15,7 +16,6 @@ import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { takeHandoff } from "@/lib/handoff";
 import { convertDocxToPdf, isDocxFile } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
-import { formatBytes } from "@/utils/files";
 
 const HREF = "/docs-to-pdf";
 
@@ -88,9 +88,7 @@ export default function DocsToPdfConverter() {
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download PDF
-            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+            <DownloadLabel size={result.size}>Download PDF</DownloadLabel>
           </Button>
         }
         secondary={

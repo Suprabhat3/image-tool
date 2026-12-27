@@ -296,7 +296,7 @@ export default function ImageEditor({ file, source, settings: s, onChange, onPro
   const actionLabel = s.mode === "compress" ? "Compress image" : s.mode === "resize" ? "Resize image" : "Crop image";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
       {/* The image is the subject: first on phones, the wide column on desktop. */}
       <div className="lg:col-span-7">
         <div className="relative h-[55svh] min-h-64 overflow-hidden rounded-md border border-rule bg-paper lg:h-[560px]">
@@ -321,7 +321,7 @@ export default function ImageEditor({ file, source, settings: s, onChange, onPro
           )}
         </div>
         <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <p className="min-w-0 truncate font-type text-sm font-bold text-ink" title={file.name}>
+          <p className="min-w-0 font-type text-sm font-bold text-ink [overflow-wrap:anywhere]">
             {file.name}
           </p>
           <p className="font-type text-sm text-ink-3 tabular">

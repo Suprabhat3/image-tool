@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { makePdf, makeSignaturePhoto } from "../fixtures";
 import { readPdf } from "../readPdf";
-import { PDF, choose, download } from "./helpers";
+import { PDF, choose, download, named } from "./helpers";
 
 const mark = (page: Page) => page.locator("[data-mark]");
 const stage = (page: Page) => page.getByTestId("sign-stage");
@@ -68,7 +68,7 @@ test("draw, drag, resize, and the PDF matches the screen", async ({ page }, info
   await expect(page.getByAltText("Page 2")).toBeVisible();
   await page.screenshot({ path: info.outputPath("result.png"), fullPage: true });
   const file = await download(page, /Download signed PDF/);
-  expect(file.name).toBe("lease_signed.pdf");
+  expect(file.name).toMatch(named("lease_signed", "pdf"));
   const [first, second] = await readPdf(file.bytes);
   expect(first.images).toHaveLength(0);
   expect(second.images).toHaveLength(1);

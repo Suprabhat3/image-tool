@@ -1,3 +1,4 @@
+import { outputName } from './fileNames';
 import { PDFDocument, PDFArray, PDFDict, PDFName, PDFNumber, PDFRawStream, StandardFonts, rgb, degrees } from 'pdf-lib';
 import { buildImagesPdf, canvasToBlob, decodeImage, drawToCanvas, makeThumbnail, type ImagesPdfOptions } from './imagesToPdf';
 
@@ -53,7 +54,7 @@ export async function mergePdfs(files: File[]): Promise<File> {
   }
 
   const pdfBytes = await mergedPdf.save();
-  return new File([pdfBytes as BlobPart], 'merged_document.pdf', { type: 'application/pdf' });
+  return new File([pdfBytes as BlobPart], outputName(files[0].name, 'merged', 'pdf'), { type: 'application/pdf' });
 }
 
 export function isDocxFile(file: File): boolean {
@@ -175,7 +176,7 @@ export async function rotateReorderPdf(
   });
 
   const bytes = await dst.save();
-  const newName = file.name.replace(/\.[^/.]+$/, '') + '_edited.pdf';
+  const newName = outputName(file.name, 'edited', 'pdf');
   return new File([bytes as BlobPart], newName, { type: 'application/pdf' });
 }
 
@@ -238,7 +239,7 @@ export async function addPageNumbersAndHeaders(
   });
 
   const bytes = await pdfDoc.save();
-  const newName = file.name.replace(/\.[^/.]+$/, '') + '_numbered.pdf';
+  const newName = outputName(file.name, 'numbered', 'pdf');
   return new File([bytes as BlobPart], newName, { type: 'application/pdf' });
 }
 
@@ -437,7 +438,7 @@ export async function compressPdf(
 
   onProgress?.(total, total);
   const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
-  const newName = file.name.replace(/\.[^/.]+$/, '') + '_compressed.pdf';
+  const newName = outputName(file.name, 'compressed', 'pdf');
   return new File([pdfBytes as BlobPart], newName, { type: 'application/pdf' });
 }
 
@@ -560,6 +561,6 @@ export async function arrangePdfPages(
     dst.addPage(page);
   });
   const bytes = await dst.save();
-  const newName = file.name.replace(/\.[^/.]+$/, '') + '_edited.pdf';
+  const newName = outputName(file.name, 'edited', 'pdf');
   return new File([bytes as BlobPart], newName, { type: 'application/pdf' });
 }

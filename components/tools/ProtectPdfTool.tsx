@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Download, Loader2, Lock } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import FileLedger from "@/components/ui/FileLedger";
 import PasswordField from "@/components/ui/PasswordField";
 import PdfPreview from "@/components/ui/PdfPreview";
 import PdfProblem from "@/components/ui/PdfProblem";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ActionPanel, Workspace } from "@/components/ui/Workspace";
@@ -18,7 +19,6 @@ import { takeHandoff } from "@/lib/handoff";
 import { passwordProblem, protectPdf } from "@/utils/pdfPassword";
 import { inspectForSigning, type SignInspection } from "@/utils/signPdf";
 import { downloadFile } from "@/utils/download";
-import { formatBytes } from "@/utils/files";
 
 const HREF = "/protect-pdf";
 
@@ -103,9 +103,7 @@ export default function ProtectPdfTool() {
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download protected PDF
-            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+            <DownloadLabel size={result.size}>Download protected PDF</DownloadLabel>
           </Button>
         }
         secondary={

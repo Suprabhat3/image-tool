@@ -1,3 +1,4 @@
+import { outputName } from './fileNames';
 import JSZip from 'jszip';
 import { PDFDocument } from 'pdf-lib';
 import { canvasToBlob } from './imagesToPdf';
@@ -146,7 +147,7 @@ export async function renderDocxToPdf(
       await delay(0);
     }
     const out = await pdf.save();
-    return new File([out as BlobPart], file.name.replace(/\.[^/.]+$/, '') + '.pdf', { type: 'application/pdf' });
+    return new File([out as BlobPart], outputName(file.name, 'converted', 'pdf'), { type: 'application/pdf' });
   } finally {
     session?.dispose();
     host?.remove();

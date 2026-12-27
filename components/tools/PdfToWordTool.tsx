@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Download, FileOutput, Loader2 } from "lucide-react";
+import { FileOutput, Loader2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import PdfProblem from "@/components/ui/PdfProblem";
 import FileLedger from "@/components/ui/FileLedger";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ActionPanel, Workspace } from "@/components/ui/Workspace";
@@ -17,7 +18,6 @@ import { takeHandoff } from "@/lib/handoff";
 import { convertPdfToWord } from "@/utils/pdfToWord";
 import { inspectPdf, type PdfInspection } from "@/utils/pdfProcessor";
 import { downloadFile } from "@/utils/download";
-import { formatBytes } from "@/utils/files";
 
 const HREF = "/pdf-to-word";
 
@@ -91,9 +91,7 @@ export default function PdfToWordTool() {
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download Word file
-            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+            <DownloadLabel size={result.size}>Download Word file</DownloadLabel>
           </Button>
         }
         secondary={

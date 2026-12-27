@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  Download,
   Loader2,
   PenLine,
   Plus,
@@ -22,6 +21,7 @@ import PdfProblem from "@/components/ui/PdfProblem";
 import FileLedger from "@/components/ui/FileLedger";
 import PdfPreview from "@/components/ui/PdfPreview";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { Button } from "@/components/ui/Button";
 import { Folder } from "@/components/ui/Folder";
 import { ActionPanel, Workspace } from "@/components/ui/Workspace";
@@ -45,7 +45,6 @@ import {
 } from "@/utils/signPdf";
 import { textToImage, type Ink, type MarkImage } from "@/utils/signatureImage";
 import { downloadFile } from "@/utils/download";
-import { formatBytes } from "@/utils/files";
 
 const HREF = "/sign-pdf";
 const TEXT_FONT = 'Arial, "Helvetica Neue", Helvetica, sans-serif';
@@ -230,9 +229,7 @@ export default function SignPdfTool({ preset }: { preset?: SignPdfPreset }) {
               setDownloaded(true);
             }}
           >
-            <Download aria-hidden className="size-5" />
-            Download signed PDF
-            <span className="font-type text-sm font-bold text-white/80 tabular">· {formatBytes(result.size)}</span>
+            <DownloadLabel size={result.size}>Download signed PDF</DownloadLabel>
           </Button>
         }
         secondary={

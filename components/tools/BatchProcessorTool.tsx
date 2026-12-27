@@ -5,13 +5,15 @@ import { Download, Layers, Loader2 } from "lucide-react";
 import FileDrop from "@/components/ui/FileDrop";
 import FileLedger, { type LedgerItem } from "@/components/ui/FileLedger";
 import { Folder } from "@/components/ui/Folder";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { NumberSlider, Segmented } from "@/components/ui/Controls";
 import { ConfirmAction, InlineAlert } from "@/components/ui/Feedback";
 import ResultCard from "@/components/ui/ResultCard";
+import { DownloadLabel } from "@/components/ui/DownloadLabel";
 import { toast } from "@/components/Toaster";
 import { batchProcessImages } from "@/utils/imageProcessor";
-import { downloadFilesAsZip } from "@/utils/download";
+import { downloadFile, downloadFilesAsZip } from "@/utils/download";
+import { outputName } from "@/utils/fileNames";
 import { formatBytes, percentSaved } from "@/utils/files";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { takeHandoff } from "@/lib/handoff";
@@ -25,7 +27,6 @@ interface Entry {
   file: File;
   thumb: string;
   result?: File;
-  resultUrl?: string;
   state: "ready" | "waiting" | "working" | "done" | "failed";
 }
 
@@ -79,7 +80,6 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
     () => () => {
       entriesRef.current.forEach((e) => {
         URL.revokeObjectURL(e.thumb);
-        if (e.resultUrl) URL.revokeObjectURL(e.resultUrl);
       });
     },
     [],
@@ -90,7 +90,6 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
       const gone = prev[i];
       if (gone) {
         URL.revokeObjectURL(gone.thumb);
-        if (gone.resultUrl) URL.revokeObjectURL(gone.resultUrl);
       }
       return prev.filter((_, j) => j !== i);
     });
@@ -99,7 +98,6 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
   const clearAll = () => {
     entries.forEach((e) => {
       URL.revokeObjectURL(e.thumb);
-      if (e.resultUrl) URL.revokeObjectURL(e.resultUrl);
     });
     setEntries([]);
     setProcessedWith(null);
@@ -114,8 +112,7 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
     setProgress({ done: 0, total: list.length });
     setEntries((prev) =>
       prev.map((e) => {
-        if (e.resultUrl) URL.revokeObjectURL(e.resultUrl);
-        return { ...e, result: undefined, resultUrl: undefined, state: "waiting" };
+        return { ...e, result: undefined, state: "waiting" };
       }),
     );
 
@@ -132,9 +129,8 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
         });
         const type = out.type || entry.file.type;
         const named = new File([out], nameFor(entry.file, type, used), { type });
-        const url = URL.createObjectURL(named);
         setEntries((prev) =>
-          prev.map((e) => (e.id === entry.id ? { ...e, result: named, resultUrl: url, state: "done" } : e)),
+          prev.map((e) => (e.id === entry.id ? { ...e, result: named, state: "done" } : e)),
         );
       } catch {
         failed++;
@@ -155,7 +151,7 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
   const downloadZip = async (files: File[]) => {
     setZipping(true);
     try {
-      await downloadFilesAsZip(files, "nothinguploaded-images.zip");
+      await downloadFilesAsZip(files, outputName(entries[0].file.name, "images", "zip"));
     } catch {
       const msg = "We couldn’t build the ZIP file. Try downloading the images one by one from the list.";
       setError(msg);
@@ -170,19 +166,21 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
       entries.map((e) => {
         let status: React.ReactNode = "Ready";
         let tone: LedgerItem["statusTone"] = "neutral";
+        let action: React.ReactNode;
         if (e.state === "waiting") status = "Waiting";
         if (e.state === "working") status = "Working…";
         if (e.state === "failed") {
           status = "Failed";
           tone = "error";
         }
-        if (e.state === "done" && e.result && e.resultUrl) {
+        if (e.state === "done" && e.result) {
           tone = "done";
           const saved = percentSaved(e.file.size, e.result.size);
-          status = (
-            <ButtonLink
-              href={e.resultUrl}
-              download={e.result.name}
+          const { result } = e;
+          status = undefined;
+          action = (
+            <Button
+              onClick={() => downloadFile(result)}
               variant="quiet"
               size="sm"
               className="font-type text-image"
@@ -190,11 +188,11 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
             >
               <Download aria-hidden className="size-4" />
               {formatBytes(e.result.size)}
-              {saved > 0 && <span className="hidden text-ink-3 sm:inline">−{saved}%</span>}
-            </ButtonLink>
+              {saved > 0 && <span className="text-ink-3">−{saved}%</span>}
+            </Button>
           );
         }
-        return { id: e.id, name: e.file.name, size: e.file.size, thumb: e.thumb, status, statusTone: tone };
+        return { id: e.id, name: e.file.name, size: e.file.size, thumb: e.thumb, status, statusTone: tone, action };
       }),
     [entries],
   );
@@ -248,7 +246,7 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
             />
           )}
 
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Segmented<FormatChoice>
               label="Save as"
               value={format}
@@ -348,8 +346,9 @@ export default function BatchProcessorTool({ preset }: { preset?: BatchPreset } 
               after={afterTotal}
               primary={
                 <Button size="lg" onClick={() => downloadZip(results)} disabled={zipping}>
-                  {zipping ? <Loader2 aria-hidden className="size-5 animate-spin" /> : <Download aria-hidden className="size-5" />}
-                  Download all (ZIP) · {formatBytes(afterTotal)}
+                  <DownloadLabel size={afterTotal} busy={zipping}>
+                    Download all (ZIP)
+                  </DownloadLabel>
                 </Button>
               }
               secondary={<p className="text-sm text-ink-3">Or download single images from the list above.</p>}

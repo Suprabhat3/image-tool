@@ -22,7 +22,7 @@ export function Workspace({
   className?: string;
 }) {
   return (
-    <div className={cn("grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-0 xl:grid-cols-[minmax(0,1fr)_22rem]", className)}>
+    <div className={cn("grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-0 xl:grid-cols-[minmax(0,1fr)_22rem]", className)}>
       <div className="min-w-0 space-y-6 lg:pr-8">{children}</div>
       <div className="border-t border-rule pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
         <div className="space-y-5 lg:sticky lg:top-20">{aside}</div>

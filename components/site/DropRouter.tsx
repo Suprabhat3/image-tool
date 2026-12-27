@@ -119,7 +119,7 @@ export default function DropRouter({
       <ul role="list" className="mt-3 divide-y divide-rule border-y border-rule">
         {shown.map((f, i) => (
           <li key={`${f.name}-${i}`} className="flex items-baseline justify-between gap-3 py-1.5 font-type text-sm">
-            <span className="min-w-0 truncate text-ink">{f.name}</span>
+            <span className="min-w-0 text-ink [overflow-wrap:anywhere]">{f.name}</span>
             <span className="shrink-0 text-ink-3 tabular">{formatBytes(f.size)}</span>
           </li>
         ))}
@@ -177,7 +177,7 @@ export default function DropRouter({
             <p>
               {unknown.length === 1 ? (
                 <>
-                  <span className="font-type text-ink">{unknown[0].name}</span> isn’t a kind of file these tools open.
+                  <span className="font-type text-ink [overflow-wrap:anywhere]">{unknown[0].name}</span> isn’t a kind of file these tools open.
                 </>
               ) : (
                 <>{unknown.length} of these files aren’t a kind these tools open.</>

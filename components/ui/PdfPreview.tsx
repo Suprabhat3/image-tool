@@ -50,10 +50,10 @@ export default function PdfPreview({
 
   return (
     <figure className={cn("rounded-md border border-rule bg-paper p-3", className)}>
-      <figcaption className="mb-3 flex items-center justify-between text-sm font-bold text-ink">
-        {label}
+      <figcaption className="mb-3 flex items-baseline justify-between gap-3 text-sm font-bold text-ink">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
         {state === "ready" && (
-          <span className="font-type text-xs font-bold text-ink-3 tabular">
+          <span className="shrink-0 font-type text-xs font-bold text-ink-3 tabular">
             {thumbs.length} page{thumbs.length === 1 ? "" : "s"}
             {thumbs.length >= maxPages ? "+" : ""}
           </span>
