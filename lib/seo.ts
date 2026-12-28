@@ -22,10 +22,10 @@ export const siteUrl = rawSiteUrl.startsWith("http")
 export { siteName };
 
 const defaultOgImage = {
-  url: "/nothinguploaded-print-shop.jpg",
+  url: "/nothinguploaded-offline.jpg",
   width: 1200,
   height: 630,
-  alt: "nothinguploaded.site — A whole print shop. Inside your browser. Free image & PDF tools. A miniature paper press sits inside a folder.",
+  alt: "NothingUploaded — Free image & PDF tools. No uploads. Save the tools once to work offline. A locked folder holds a photo and a PDF.",
 };
 
 export function absoluteUrl(path: string): string {

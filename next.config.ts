@@ -13,9 +13,11 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     // Keep the original image URLs working for cached link previews.
+    const destination = "/nothinguploaded-offline.jpg";
     return [
-      { source: "/opengraph-image", destination: "/nothinguploaded-print-shop.jpg" },
-      { source: "/twitter-image", destination: "/nothinguploaded-print-shop.jpg" },
+      { source: "/opengraph-image", destination },
+      { source: "/twitter-image", destination },
+      { source: "/nothinguploaded-print-shop.jpg", destination },
     ];
   },
   async headers() {

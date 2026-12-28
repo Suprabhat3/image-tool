@@ -1,4 +1,5 @@
 import React from "react";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { Logo } from "@/components/ui/Logo";
 import { siteName } from "@/lib/seo";
@@ -83,10 +84,22 @@ export default function SiteFooter() {
           </nav>
         </div>
 
-        <div className="mt-12 flex flex-col gap-2 border-t border-white/20 pt-6 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 flex flex-col gap-2 border-t border-white/20 pt-6 text-sm text-white/60 lg:flex-row lg:items-center lg:justify-between">
           <p>Files are processed on your device. Nothing you open here is sent to us.</p>
-          <p>
-            © {new Date().getFullYear()} {siteName}
+          <p className="flex flex-col sm:flex-row sm:items-center sm:gap-3">
+            <span>© {new Date().getFullYear()} {siteName}</span>
+            <span className="sm:border-l sm:border-white/20 sm:pl-3">
+              A product by{" "}
+              <a
+                href="https://www.suprabhat.site/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="target inline-flex items-center gap-0.5 font-semibold text-manila underline-offset-4 hover:underline focus-visible:outline-marker"
+              >
+                Suprabhat
+                <ArrowUpRight aria-hidden="true" className="size-4" />
+              </a>
+            </span>
           </p>
         </div>
       </div>
