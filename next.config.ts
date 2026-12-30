@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { socialImage } from "./lib/brand";
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -13,9 +14,10 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     // Keep the original image URLs working for cached link previews.
-    const destination = "/nothinguploaded-offline.jpg";
+    const destination = socialImage.url;
     return [
       { source: "/opengraph-image", destination },
+      { source: "/:intent/opengraph-image", destination },
       { source: "/twitter-image", destination },
       { source: "/nothinguploaded-print-shop.jpg", destination },
     ];

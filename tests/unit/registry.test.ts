@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { choiceLabel } from "@/components/site/catalog";
 import { allIntents, getIntent } from "@/lib/intents";
+import { buildIntentMetadata, buildPageMetadata } from "@/lib/seo";
 import { allTools, getTool } from "@/lib/tools-config";
 
 describe("tools", () => {
@@ -13,6 +14,15 @@ describe("tools", () => {
 });
 
 describe("landing pages", () => {
+  it("uses the homepage JPEG for every Open Graph and Twitter preview", () => {
+    const home = buildPageMetadata({ path: "/", title: "Home", description: "" });
+    const images = [expect.objectContaining({ url: "/nothinguploaded-offline.jpg" })];
+    for (const page of [home, ...allIntents.map(buildIntentMetadata)]) {
+      expect(page.openGraph?.images, page.title as string).toEqual(images);
+      expect(page.twitter?.images, page.title as string).toEqual(images);
+    }
+  });
+
   it.each(allIntents.map((i) => [i.slug, i] as const))("%s fits its rules", (slug, intent) => {
     expect(existsSync(`app/${slug}`)).toBe(false);
     expect(allIntents.filter((i) => i.slug === slug)).toHaveLength(1);

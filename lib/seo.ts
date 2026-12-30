@@ -7,7 +7,7 @@ import {
   type CategoryPageInfo,
 } from "@/lib/tools-config";
 import { getIntent, type Intent } from "@/lib/intents";
-import { siteName } from "@/lib/brand";
+import { siteName, socialImage } from "@/lib/brand";
 
 const rawSiteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -21,12 +21,11 @@ export const siteUrl = rawSiteUrl.startsWith("http")
 /** The brand name lives in lib/brand.ts (a rename is a one-line change there); re-exported for existing imports. */
 export { siteName };
 
-const defaultOgImage = {
-  url: "/nothinguploaded-offline.jpg",
-  width: 1200,
-  height: 630,
-  alt: "NothingUploaded — Free image & PDF tools. No uploads. Save the tools once to work offline. A locked folder holds a photo and a PDF.",
-};
+// Page metadata replaces the layout's nested objects, so both use these defaults.
+export const socialMetadata = {
+  openGraph: { type: "website", siteName, images: [socialImage] },
+  twitter: { card: "summary_large_image", images: [socialImage] },
+} satisfies Metadata;
 
 export function absoluteUrl(path: string): string {
   return `${siteUrl}${path === "/" ? "" : path}`;
@@ -37,13 +36,11 @@ function pageMetadata({
   description,
   keywords,
   path,
-  ogImage = defaultOgImage,
 }: {
   title: string;
   description: string;
   keywords: string[];
   path: string;
-  ogImage?: { url: string; width: number; height: number; alt: string };
 }): Metadata {
   const url = absoluteUrl(path);
   return {
@@ -51,21 +48,16 @@ function pageMetadata({
     description,
     keywords,
     alternates: { canonical: url },
-    // Nested openGraph/twitter objects replace the parent's entirely, so the
-    // image is set explicitly on every page rather than inherited.
     openGraph: {
-      type: "website",
+      ...socialMetadata.openGraph,
       url,
       title: `${title} | ${siteName}`,
       description,
-      siteName,
-      images: [ogImage],
     },
     twitter: {
-      card: "summary_large_image",
+      ...socialMetadata.twitter,
       title: `${title} | ${siteName}`,
       description,
-      images: [ogImage],
     },
   };
 }
@@ -110,7 +102,6 @@ export function buildIntentMetadata(slugOrIntent: string | Intent): Metadata {
     description: intent.description,
     keywords: intent.keywords,
     path: `/${intent.slug}`,
-    ogImage: { url: `/${intent.slug}/opengraph-image`, width: 1200, height: 630, alt: intent.h1 },
   });
 }
 

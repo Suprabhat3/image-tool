@@ -4,7 +4,7 @@ import "./globals.css";
 import Toaster from "@/components/Toaster";
 import OfflineManager from "@/components/offline/OfflineManager";
 import JsonLd from "@/components/JsonLd";
-import { siteName, siteUrl, webSiteLd } from "@/lib/seo";
+import { siteName, siteUrl, socialMetadata, webSiteLd } from "@/lib/seo";
 import { offlineBannerScript } from "@/lib/offline-keys";
 
 const archivo = Archivo({
@@ -29,6 +29,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  ...socialMetadata,
   title: {
     default: `${siteName} — Free Image & PDF Tools That Never Upload Your Files`,
     template: `%s | ${siteName}`,
